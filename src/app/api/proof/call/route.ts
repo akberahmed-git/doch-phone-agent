@@ -9,6 +9,7 @@ import { publish, reset } from "@/lib/proof/captions";
 import { callbackToken, isGermanNumber, publicBaseUrl, requireEnv } from "@/lib/proof/config";
 import { translator } from "@/lib/proof/translate";
 import { savePendingCall } from "@/lib/proof/pending";
+import { setCallNames } from "@/lib/proof/translate";
 
 type Body = {
   to?: string;
@@ -27,6 +28,18 @@ function xmlAttr(value: string): string {
     .replace(/"/g, "&quot;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+// Capitalised words and multi-word names (e.g. "Akber Ahmed", "Prinz-Eugen-Straße") from the call details.
+function properNouns(texts: string[]): string[] {
+  const skip = new Set(["Name", "Adresse", "Handynummer", "E-Mail", "Mieter", "Mieterin", "Patient", "Patientin", "Bestellnummer", "Berlin", "Hinterhaus", "Etage", "Ihnen", "Sie", "Ihre", "Ihr", "Der", "Die", "Das"]);
+  const found = new Set<string>();
+  for (const t of texts) {
+    for (const w of (t ?? "").match(/[A-ZÄÖÜ][\wäöüßÄÖÜ-]{2,}/g) ?? []) {
+      if (!skip.has(w)) found.add(w);
+    }
+  }
+  return [...found].slice(0, 20);
 }
 
 export async function POST(request: Request) {
@@ -63,6 +76,16 @@ export async function POST(request: Request) {
       proxy_reason: body.proxyReason?.trim() || "",
     };
 
+    // Proper nouns for this call, so the transcriber and the translator spell them right.
+    const names = properNouns([
+      dynamicVariables.user_name,
+      dynamicVariables.business_name,
+      dynamicVariables.relationship,
+      dynamicVariables.cleared_details,
+    ]);
+    setCallNames(names);
+    const hints = [...names, "Hausverwaltung", "Praxis", "Termin", "Rechnung"].join(", ");
+
     // Live transcription for the captions
     // On a call we place, inbound_track is the business, outbound_track is Doch.
     const transcriptionUrl = `${base}/api/proof/transcription?token=${encodeURIComponent(token)}`;
@@ -77,7 +100,7 @@ export async function POST(request: Request) {
       ` transcriptionEngine="deepgram"` +
       ` speechModel="nova-3"` +
       ` partialResults="true"` +
-      ` hints="Hausverwaltung, Praxis, Termin, Rechnung"` +
+      ` hints="${xmlAttr(hints)}"` +
       ` /></Start>`;
     // Let the business finish its greeting before Doch speaks.
     // <Gather> listens until they stop talking (or 3 s of nothing, like a person saying "Hallo?"),

@@ -6,6 +6,23 @@ const SYSTEM =
   "You translate one line from a German phone call into natural, plain English. " +
   "Reply with the English only. No quotes, no notes. Keep names, numbers and dates exactly as said.";
 
+// Names in the current call, spelled correctly. The live transcript may get them wrong.
+const g = globalThis as unknown as { __dochCallNames?: string[] };
+export function setCallNames(names: string[]) {
+  g.__dochCallNames = names;
+}
+
+function systemPrompt(): string {
+  const names = g.__dochCallNames ?? [];
+  if (names.length === 0) return SYSTEM;
+  return (
+    SYSTEM +
+    " These names may appear misspelled in the German line; always write them exactly like this: " +
+    names.join(", ") +
+    "."
+  );
+}
+
 export function translator(): "claude" | "deepl" | "none" {
   if (process.env.ANTHROPIC_API_KEY) return "claude";
   if (process.env.DEEPL_API_KEY) return "deepl";
@@ -30,7 +47,7 @@ async function viaClaude(german: string): Promise<string> {
     body: JSON.stringify({
       model: process.env.ANTHROPIC_TRANSLATE_MODEL || "claude-haiku-5-5",
       max_tokens: 300,
-      system: SYSTEM,
+      system: systemPrompt(),
       messages: [{ role: "user", content: german }],
     }),
   });
