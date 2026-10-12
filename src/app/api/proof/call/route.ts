@@ -97,7 +97,13 @@ export async function POST(request: Request) {
       ` partialResults="true"` +
       ` hints="Hausverwaltung, Praxis, Termin, Rechnung"` +
       ` /></Start>`;
-    const twiml = agentTwiml.replace(/<Response([^>]*)>/, `<Response$1>${transcription}`);
+    // Pause after pickup so the business can say its greeting before Doch's first message.
+    // Keeps the AI disclosure in the agent's First message field, where it's guaranteed word for word.
+    const greetingPause = `<Pause length="${process.env.PICKUP_PAUSE_SECONDS || "2"}"/>`;
+    const twiml = agentTwiml.replace(
+      /<Response([^>]*)>/,
+      `<Response$1>${transcription}${greetingPause}`,
+    );
 
     // 3. Twilio places the call
     const sid = process.env.TWILIO_ACCOUNT_SID!;
