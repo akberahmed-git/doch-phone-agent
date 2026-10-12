@@ -99,7 +99,7 @@ export default function ProofPage() {
           />
         </label>
         <label className="grid gap-1 text-sm">
-          Business, as Doch says it (&quot;ich rufe bei … an&quot;)
+          Business, as Doch says it (Business, as Doch says it (&quot;ich rufe bei … an&quot;)quot;Bin ich hier richtig bei …?Business, as Doch says it (&quot;ich rufe bei … an&quot;)quot;)
           <input
             className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
             value={businessName}

@@ -7,6 +7,7 @@
 import { publish, reset } from "@/lib/proof/captions";
 import { callbackToken, isGermanNumber, publicBaseUrl, requireEnv } from "@/lib/proof/config";
 import { translator } from "@/lib/proof/translate";
+import { saveAgentTwiml } from "@/lib/proof/pending";
 
 type Body = {
   to?: string;
@@ -100,13 +101,19 @@ export async function POST(request: Request) {
       ` partialResults="true"` +
       ` hints="Hausverwaltung, Praxis, Termin, Rechnung"` +
       ` /></Start>`;
-    // Pause after pickup so the business can say its greeting before Doch's first message.
-    // Keeps the AI disclosure in the agent's First message field, where it's guaranteed word for word.
-    const greetingPause = `<Pause length="${process.env.PICKUP_PAUSE_SECONDS || "2"}"/>`;
-    const twiml = agentTwiml.replace(
-      /<Response([^>]*)>/,
-      `<Response$1>${transcription}${greetingPause}`,
-    );
+    // Let the business finish its greeting before Doch speaks.
+    // <Gather> listens until they stop talking (or 5 s of nothing), then Twilio asks
+    // /api/proof/connect for the next step, which hands the call to Doch DE.
+    // The AI disclosure stays in the agent's First message field, guaranteed word for word.
+    const key = saveAgentTwiml(agentTwiml);
+    const connectUrl = `${base}/api/proof/connect?token=${encodeURIComponent(token)}&key=${key}`;
+    const twiml =
+      `<?xml version="1.0" encoding="UTF-8"?><Response>` +
+      transcription +
+      `<Gather input="speech" language="de-DE" speechTimeout="auto" timeout="5"` +
+      ` actionOnEmptyResult="true" action="${xmlAttr(connectUrl)}" method="POST"/>` +
+      `<Redirect method="POST">${xmlAttr(connectUrl)}</Redirect>` +
+      `</Response>`;
 
     // 3. Twilio places the call
     const sid = process.env.TWILIO_ACCOUNT_SID!;
