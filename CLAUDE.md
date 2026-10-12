@@ -1,1 +1,42 @@
 @AGENTS.md
+
+# Doch
+
+Doch makes phone calls in German for English speakers in Germany. You brief it in English, it calls the business in German, pauses to ask you only when it has to, and reports back what was agreed.
+
+Solo portfolio project by Akber. Hard stop Sun 1 Nov 2026. Keep scope tight.
+
+## Stack
+- Next.js (App Router, TypeScript), deployed on Vercel
+- Supabase: database and Realtime (pushes live captions to the browser)
+- Twilio: places the calls. Caller ID is the user's own verified mobile, never a bought number
+- ElevenLabs Agents: two agents, both on Claude Sonnet 5
+  - Doch EN: English briefing in the browser
+  - Doch DE: the German phone call
+- Live captions: Twilio `<Start><Transcription>` (Deepgram nova-3, `de`, both tracks, partial results), translated to English on our server
+
+## How a call works
+1. User briefs Doch EN. Its Data Collection fields arrive in the post-call webhook as `analysis.data_collection_results`.
+2. Those become the plan card and Doch DE's dynamic variables: `user_name`, `business_name`, `call_goal`, `cleared_details`, `available_times`, `proxy_reason`.
+3. Our server places the call through the Twilio API using ElevenLabs "register call", with our own TwiML wrapping it (transcription first, then connect to Doch DE).
+4. Twilio posts each utterance to our callback. We translate it and push German plus English to the live call screen.
+5. Take-over is our own Twilio redirect to the user's phone.
+
+## Rules
+- Never put the Twilio Account SID, Auth Token or any API key in code, commits, logs or this file. Secrets live in `.env.local` and in Vercel env vars only.
+- Doch DE's first line always discloses the AI and that the call is recorded (EU AI Act Art. 50, §201 StGB). Never remove or weaken it.
+- Doch never says date of birth, insurance or bank details out loud.
+- Calls only to German numbers, Mon to Fri 8 to 18.
+- Audio to and from Twilio is μ-law 8000 Hz. Max 4 media forks per call.
+- Public demo limits: 2 calls per verified number, a daily total, German numbers only, an off switch, 7 minute cap.
+
+## Working with Akber
+- He's a designer, first Claude Code project. Explain what you changed in plain words.
+- Small commits, one change each. Show him the exact git commands.
+- No em dashes in UI copy or docs. Natural, human tone.
+- Leave any metric empty until it's measured.
+
+## Commands
+- `npm run dev` start locally
+- `npm run build` check it builds before pushing
+- `npm run lint` check the code (no tests yet)
