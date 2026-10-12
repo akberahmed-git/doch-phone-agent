@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     const from = process.env.TWILIO_CALLER_ID!;
     const dynamicVariables = {
       user_name: body.userName || "Akber Ahmed",
-      business_name: body.businessName || "Testanruf",
+      business_name: body.businessName || "der Hausverwaltung Muster",
       call_goal: body.callGoal || "Einen Termin für eine Wasserhahn-Reparatur vereinbaren.",
       cleared_details: "Name",
       available_times: "Montag bis Freitag, 9 bis 17 Uhr",

@@ -21,6 +21,7 @@ type Event =
 export default function ProofPage() {
   const [to, setTo] = useState("+49");
   const [userName, setUserName] = useState("Akber Ahmed");
+  const [businessName, setBusinessName] = useState("der Hausverwaltung Muster");
   const [callGoal, setCallGoal] = useState(
     "Einen Termin für eine Wasserhahn-Reparatur vereinbaren.",
   );
@@ -70,7 +71,7 @@ export default function ProofPage() {
       const res = await fetch("/api/proof/call", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ to, userName, callGoal }),
+        body: JSON.stringify({ to, userName, businessName, callGoal }),
       });
       const data = await res.json();
       if (!res.ok) setLog((prev) => [...prev, `⚠ ${data.error}`]);
@@ -94,6 +95,14 @@ export default function ProofPage() {
             value={to}
             onChange={(e) => setTo(e.target.value)}
             inputMode="tel"
+          />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Business, as Doch says it (&quot;ich rufe bei … an&quot;)
+          <input
+            className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            value={businessName}
+            onChange={(e) => setBusinessName(e.target.value)}
           />
         </label>
         <label className="grid gap-1 text-sm">
