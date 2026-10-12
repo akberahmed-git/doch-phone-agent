@@ -16,6 +16,9 @@ type Body = {
   businessName?: string;
   relationship?: string;
   callGoal?: string;
+  clearedDetails?: string;
+  availableTimes?: string;
+  proxyReason?: string;
 };
 
 function xmlAttr(value: string): string {
@@ -55,9 +58,9 @@ export async function POST(request: Request) {
       // "keine" tells the prompt this is a first contact.
       relationship: body.relationship?.trim() || "keine",
       call_goal: body.callGoal || "Einen Termin für eine Wasserhahn-Reparatur vereinbaren.",
-      cleared_details: "Name",
-      available_times: "Montag bis Freitag, 9 bis 17 Uhr",
-      proxy_reason: "Er spricht noch nicht gut genug Deutsch für Telefonate.",
+      cleared_details: body.clearedDetails?.trim() || "Name",
+      available_times: body.availableTimes?.trim() || "Montag bis Freitag, 9 bis 17 Uhr",
+      proxy_reason: body.proxyReason?.trim() || "",
     };
 
     // Live transcription for the captions

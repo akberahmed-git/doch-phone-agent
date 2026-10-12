@@ -23,6 +23,9 @@ export default function ProofPage() {
   const [userName, setUserName] = useState("Akber Ahmed");
   const [businessName, setBusinessName] = useState("der Hausverwaltung Muster");
   const [relationship, setRelationship] = useState("Mieter in der Prinz-Eugen-Straße 10");
+  const [clearedDetails, setClearedDetails] = useState("Name");
+  const [availableTimes, setAvailableTimes] = useState("Montag bis Freitag, 9 bis 17 Uhr");
+  const [proxyReason, setProxyReason] = useState("");
   const [callGoal, setCallGoal] = useState(
     "Einen Termin für eine Wasserhahn-Reparatur vereinbaren.",
   );
@@ -72,7 +75,7 @@ export default function ProofPage() {
       const res = await fetch("/api/proof/call", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ to, userName, businessName, relationship, callGoal }),
+        body: JSON.stringify({ to, userName, businessName, relationship, callGoal, clearedDetails, availableTimes, proxyReason }),
       });
       const data = await res.json();
       if (!res.ok) setLog((prev) => [...prev, `⚠ ${data.error}`]);
@@ -129,6 +132,33 @@ export default function ProofPage() {
             className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
             value={callGoal}
             onChange={(e) => setCallGoal(e.target.value)}
+          />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Facts Doch may share (German)
+          <input
+            className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            value={clearedDetails}
+            onChange={(e) => setClearedDetails(e.target.value)}
+            placeholder="e.g. Name, Adresse: …, Handynummer, E-Mail: …"
+          />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Times you accept (German)
+          <input
+            className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            value={availableTimes}
+            onChange={(e) => setAvailableTimes(e.target.value)}
+            placeholder="e.g. werktags 8 bis 12 Uhr, diese oder nächste Woche"
+          />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Why you are not calling yourself (optional, German)
+          <input
+            className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            value={proxyReason}
+            onChange={(e) => setProxyReason(e.target.value)}
+            placeholder="leave empty if no reason"
           />
         </label>
         <button
