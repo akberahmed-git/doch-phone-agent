@@ -1,9 +1,10 @@
 // Proof 1: Twilio posts every transcribed line here.
-// Partial lines show German straight away. Final lines also get an English translation.
+// Partial lines show German straight away. Final fragments are joined into whole utterances
+// (see lib/proof/utterances.ts), then translated to English.
 
 import { publish } from "@/lib/proof/captions";
 import { callbackToken } from "@/lib/proof/config";
-import { toEnglish } from "@/lib/proof/translate";
+import { addFinal, flushAll } from "@/lib/proof/utterances";
 
 export async function POST(request: Request) {
   const url = new URL(request.url);
@@ -18,6 +19,7 @@ export async function POST(request: Request) {
   if (event === "transcription-started") {
     publish({ type: "status", status: "Live transcription started", at });
   } else if (event === "transcription-stopped") {
+    flushAll();
     publish({ type: "status", status: "Live transcription stopped", at });
   } else if (event === "transcription-error") {
     publish({
@@ -38,22 +40,11 @@ export async function POST(request: Request) {
       german = "";
     }
     if (german) {
-      // One id per utterance per track, so partials update in place until the final arrives.
-      const id = `${track}-${final ? seq : "partial"}`;
-      publish({ type: "line", id, speaker, german, final, at });
       if (final) {
-        // Translate without holding up Twilio's request.
-        toEnglish(german)
-          .then((english) => {
-            if (english) publish({ type: "line", id, speaker, german, english, final, at });
-          })
-          .catch((err) =>
-            publish({
-              type: "error",
-              message: err instanceof Error ? err.message : String(err),
-              at: new Date().toISOString(),
-            }),
-          );
+        addFinal(track, speaker, seq, german, at);
+      } else {
+        // Partials update one grey line per speaker until the final arrives.
+        publish({ type: "line", id: `${track}-partial`, speaker, german, final: false, at });
       }
     }
   }

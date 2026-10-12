@@ -55,5 +55,28 @@ export function greetingNamesBusiness(greeting: string, businessName: string): b
     .split(/\s+/)
     .filter((w) => w.length >= 3 && !ARTICLES.has(w) && !GENERIC.has(w));
   if (words.length === 0) return false;
-  return words.some((w) => heard.includes(` ${w} `) || heard.includes(` ${w}`));
+  const heardWords = heard.trim().split(/\s+/);
+  return words.some(
+    (w) =>
+      heard.includes(` ${w} `) ||
+      heard.includes(` ${w}`) ||
+      // Tolerate a small mishearing of longer names, e.g. "Atmaja" for "Atmaca".
+      (w.length >= 5 && heardWords.some((h) => h.length >= 4 && similarity(h, w) >= 0.8)),
+  );
+}
+
+// 1 = identical, 0 = nothing in common (Levenshtein distance relative to length).
+function similarity(a: string, b: string): number {
+  const m = a.length, n = b.length;
+  const d: number[] = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const tmp = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return 1 - d[n] / Math.max(m, n);
 }

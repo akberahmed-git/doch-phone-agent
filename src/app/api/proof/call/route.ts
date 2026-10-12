@@ -111,7 +111,7 @@ export async function POST(request: Request) {
     const twiml =
       `<?xml version="1.0" encoding="UTF-8"?><Response>` +
       transcription +
-      `<Gather input="speech" language="de-DE" speechTimeout="auto" timeout="3"` +
+      `<Gather input="speech" language="de-DE" speechTimeout="auto" timeout="3" hints="${xmlAttr(hints)}"` +
       ` actionOnEmptyResult="true" action="${xmlAttr(connectUrl)}" method="POST"/>` +
       `<Redirect method="POST">${xmlAttr(connectUrl)}</Redirect>` +
       `</Response>`;
