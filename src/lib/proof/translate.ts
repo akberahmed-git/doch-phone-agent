@@ -1,0 +1,60 @@
+// German to English for live captions.
+// Uses Claude if ANTHROPIC_API_KEY is set, otherwise DeepL if DEEPL_API_KEY is set.
+// With neither, captions show German only.
+
+const SYSTEM =
+  "You translate one line from a German phone call into natural, plain English. " +
+  "Reply with the English only. No quotes, no notes. Keep names, numbers and dates exactly as said.";
+
+export function translator(): "claude" | "deepl" | "none" {
+  if (process.env.ANTHROPIC_API_KEY) return "claude";
+  if (process.env.DEEPL_API_KEY) return "deepl";
+  return "none";
+}
+
+export async function toEnglish(german: string): Promise<string | undefined> {
+  const which = translator();
+  if (which === "claude") return viaClaude(german);
+  if (which === "deepl") return viaDeepL(german);
+  return undefined;
+}
+
+async function viaClaude(german: string): Promise<string> {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": process.env.ANTHROPIC_API_KEY!,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: process.env.ANTHROPIC_TRANSLATE_MODEL || "claude-haiku-5-5",
+      max_tokens: 300,
+      system: SYSTEM,
+      messages: [{ role: "user", content: german }],
+    }),
+  });
+  if (!res.ok) throw new Error(`Claude translation failed (${res.status}): ${await res.text()}`);
+  const data = (await res.json()) as { content: { type: string; text?: string }[] };
+  return data.content
+    .filter((c) => c.type === "text")
+    .map((c) => c.text)
+    .join("")
+    .trim();
+}
+
+async function viaDeepL(german: string): Promise<string> {
+  const key = process.env.DEEPL_API_KEY!;
+  const host = key.endsWith(":fx") ? "api-free.deepl.com" : "api.deepl.com";
+  const res = await fetch(`https://${host}/v2/translate`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `DeepL-Auth-Key ${key}`,
+    },
+    body: JSON.stringify({ text: [german], source_lang: "DE", target_lang: "EN-GB" }),
+  });
+  if (!res.ok) throw new Error(`DeepL translation failed (${res.status}): ${await res.text()}`);
+  const data = (await res.json()) as { translations: { text: string }[] };
+  return data.translations[0]?.text ?? "";
+}
