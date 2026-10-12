@@ -12,6 +12,7 @@ type Body = {
   to?: string;
   userName?: string;
   businessName?: string;
+  relationship?: string;
   callGoal?: string;
 };
 
@@ -49,6 +50,8 @@ export async function POST(request: Request) {
     const dynamicVariables = {
       user_name: body.userName || "Akber Ahmed",
       business_name: body.businessName || "der Hausverwaltung Muster",
+      // "keine" tells the prompt this is a first contact.
+      relationship: body.relationship?.trim() || "keine",
       call_goal: body.callGoal || "Einen Termin für eine Wasserhahn-Reparatur vereinbaren.",
       cleared_details: "Name",
       available_times: "Montag bis Freitag, 9 bis 17 Uhr",

@@ -22,6 +22,7 @@ export default function ProofPage() {
   const [to, setTo] = useState("+49");
   const [userName, setUserName] = useState("Akber Ahmed");
   const [businessName, setBusinessName] = useState("der Hausverwaltung Muster");
+  const [relationship, setRelationship] = useState("Mieter in der Prinz-Eugen-Straße 10");
   const [callGoal, setCallGoal] = useState(
     "Einen Termin für eine Wasserhahn-Reparatur vereinbaren.",
   );
@@ -71,7 +72,7 @@ export default function ProofPage() {
       const res = await fetch("/api/proof/call", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ to, userName, businessName, callGoal }),
+        body: JSON.stringify({ to, userName, businessName, relationship, callGoal }),
       });
       const data = await res.json();
       if (!res.ok) setLog((prev) => [...prev, `⚠ ${data.error}`]);
@@ -111,6 +112,15 @@ export default function ProofPage() {
             className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
             value={userName}
             onChange={(e) => setUserName(e.target.value)}
+          />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Connection to the business (empty if first contact)
+          <input
+            className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            value={relationship}
+            onChange={(e) => setRelationship(e.target.value)}
+            placeholder="e.g. Patientin bei Ihnen"
           />
         </label>
         <label className="grid gap-1 text-sm">
