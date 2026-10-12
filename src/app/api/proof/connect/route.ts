@@ -1,12 +1,16 @@
-// Proof 1: called by Twilio once the business has finished its greeting
-// (or after 5 s of silence). Hands the call over to Doch DE.
+// Proof 1: Twilio calls this once the business has finished its greeting
+// (or after 3 s of silence). We now know what they said, so we decide whether Doch
+// needs to check it reached the right business, then hand the call to Doch DE.
 
+import { greetingNamesBusiness, registerCall } from "@/lib/proof/agent";
 import { publish } from "@/lib/proof/captions";
 import { callbackToken } from "@/lib/proof/config";
-import { takeAgentTwiml } from "@/lib/proof/pending";
+import { takePendingCall } from "@/lib/proof/pending";
 
 const xml = (body: string) =>
   new Response(body, { headers: { "content-type": "text/xml" } });
+
+const HANGUP = `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>`;
 
 export async function POST(request: Request) {
   const url = new URL(request.url);
@@ -15,17 +19,35 @@ export async function POST(request: Request) {
   }
 
   const form = await request.formData();
-  const heard = String(form.get("SpeechResult") ?? "").trim();
+  const greeting = String(form.get("SpeechResult") ?? "").trim();
+  const call = takePendingCall(url.searchParams.get("key") ?? "");
+  if (!call) return xml(HANGUP); // stale or repeated request
+
+  const businessName = call.variables.business_name ?? "";
+  const named = greeting !== "" && greetingNamesBusiness(greeting, businessName);
+  // Appended to the First message. Empty when they already said who they are.
+  const businessCheck = named ? "" : ` Bin ich hier richtig bei ${businessName}?`;
+
+  const at = new Date().toISOString();
   publish({
     type: "status",
-    status: heard ? `Greeting heard: "${heard}", connecting Doch` : "No greeting heard, connecting Doch",
-    at: new Date().toISOString(),
+    status: greeting
+      ? `Greeting heard: "${greeting}" (${named ? "names the business, no check" : "Doch will check the business"})`
+      : "No greeting heard, Doch starts and checks the business",
+    at,
   });
 
-  const twiml = takeAgentTwiml(url.searchParams.get("key") ?? "");
-  if (!twiml) {
-    // Gather and Redirect can both fire; the second one, or a stale call, just ends quietly.
-    return xml(`<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>`);
+  try {
+    const twiml = await registerCall({
+      from: call.from,
+      to: call.to,
+      variables: { ...call.variables, greeting: greeting || "(nichts)", business_check: businessCheck },
+    });
+    return xml(twiml);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[proof/connect]", message);
+    publish({ type: "error", message, at: new Date().toISOString() });
+    return xml(HANGUP);
   }
-  return xml(twiml);
 }

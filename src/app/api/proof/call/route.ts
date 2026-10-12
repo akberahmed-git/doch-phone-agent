@@ -1,13 +1,14 @@
 // Proof 1: place a call through Twilio, answered by Doch DE, with live transcription.
 //
-// 1. Ask ElevenLabs to register the call. It returns TwiML that connects the call to Doch DE.
-// 2. Put Twilio's <Start><Transcription> in front, so every line is also sent to our callback.
-// 3. Ask Twilio to place the call from the verified caller ID with that TwiML.
+// 1. Twilio places the call from the verified caller ID.
+// 2. On pickup, <Start><Transcription> sends every line to our callback for captions.
+// 3. <Gather> listens until the business finishes its greeting (or 3 s of silence).
+// 4. /api/proof/connect then registers the call with ElevenLabs and hands it to Doch DE.
 
 import { publish, reset } from "@/lib/proof/captions";
 import { callbackToken, isGermanNumber, publicBaseUrl, requireEnv } from "@/lib/proof/config";
 import { translator } from "@/lib/proof/translate";
-import { saveAgentTwiml } from "@/lib/proof/pending";
+import { savePendingCall } from "@/lib/proof/pending";
 
 type Body = {
   to?: string;
@@ -59,33 +60,7 @@ export async function POST(request: Request) {
       proxy_reason: "Er spricht noch nicht gut genug Deutsch für Telefonate.",
     };
 
-    // 1. ElevenLabs register call
-    const reg = await fetch("https://api.elevenlabs.io/v1/convai/twilio/register-call", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "xi-api-key": process.env.ELEVENLABS_API_KEY!,
-      },
-      body: JSON.stringify({
-        agent_id: process.env.ELEVENLABS_AGENT_ID_CALL,
-        from_number: from,
-        to_number: to,
-        direction: "outbound",
-        conversation_initiation_client_data: { dynamic_variables: dynamicVariables },
-      }),
-    });
-    const regText = await reg.text();
-    if (!reg.ok) {
-      throw new Error(`ElevenLabs register call failed (${reg.status}): ${regText}`);
-    }
-    // The response is TwiML, sometimes wrapped as a JSON string.
-    let agentTwiml = regText.trim();
-    if (agentTwiml.startsWith('"')) agentTwiml = JSON.parse(agentTwiml) as string;
-    if (!agentTwiml.includes("<Response")) {
-      throw new Error(`ElevenLabs did not return TwiML: ${agentTwiml.slice(0, 200)}`);
-    }
-
-    // 2. Live transcription in front of the agent
+    // Live transcription for the captions
     // On a call we place, inbound_track is the business, outbound_track is Doch.
     const transcriptionUrl = `${base}/api/proof/transcription?token=${encodeURIComponent(token)}`;
     const transcription =
@@ -102,20 +77,20 @@ export async function POST(request: Request) {
       ` hints="Hausverwaltung, Praxis, Termin, Rechnung"` +
       ` /></Start>`;
     // Let the business finish its greeting before Doch speaks.
-    // <Gather> listens until they stop talking (or 5 s of nothing), then Twilio asks
-    // /api/proof/connect for the next step, which hands the call to Doch DE.
+    // <Gather> listens until they stop talking (or 3 s of nothing, like a person saying "Hallo?"),
+    // then Twilio asks /api/proof/connect, which hands the call to Doch DE.
     // The AI disclosure stays in the agent's First message field, guaranteed word for word.
-    const key = saveAgentTwiml(agentTwiml);
+    const key = savePendingCall({ from, to, variables: dynamicVariables });
     const connectUrl = `${base}/api/proof/connect?token=${encodeURIComponent(token)}&key=${key}`;
     const twiml =
       `<?xml version="1.0" encoding="UTF-8"?><Response>` +
       transcription +
-      `<Gather input="speech" language="de-DE" speechTimeout="auto" timeout="5"` +
+      `<Gather input="speech" language="de-DE" speechTimeout="auto" timeout="3"` +
       ` actionOnEmptyResult="true" action="${xmlAttr(connectUrl)}" method="POST"/>` +
       `<Redirect method="POST">${xmlAttr(connectUrl)}</Redirect>` +
       `</Response>`;
 
-    // 3. Twilio places the call
+    // Twilio places the call
     const sid = process.env.TWILIO_ACCOUNT_SID!;
     const auth = Buffer.from(
       `${process.env.TWILIO_API_KEY_SID}:${process.env.TWILIO_API_KEY_SECRET}`,
