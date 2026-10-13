@@ -55,16 +55,17 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
 
   // Getting a link from ElevenLabs can take a while, so ask for one as soon as the screen opens.
   // Either a WebSocket link or, when ElevenLabs is slow to make one, a WebRTC token.
-  type Link = { signedUrl: string } | { conversationToken: string };
+  type Link = { signedUrl: string } | { conversationToken: string } | { agentId: string };
   const linkRef = useRef<{ link: Link; at: number } | null>(null);
   const connectTimer = useRef<number | null>(null);
   const [slow, setSlow] = useState(false);
 
   async function fetchLink(): Promise<Link> {
     const res = await fetch("/api/briefing/session", { cache: "no-store", signal: AbortSignal.timeout(LINK_TIMEOUT_MS) });
-    const data = (await res.json().catch(() => ({}))) as { signedUrl?: string; conversationToken?: string; error?: string };
+    const data = (await res.json().catch(() => ({}))) as { signedUrl?: string; conversationToken?: string; agentId?: string; error?: string };
     if (res.ok && data.signedUrl) return { signedUrl: data.signedUrl };
     if (res.ok && data.conversationToken) return { conversationToken: data.conversationToken };
+    if (res.ok && data.agentId) return { agentId: data.agentId };
     throw new Error(data.error ?? "Couldn't connect to Doch.");
   }
   async function prefetch() {
@@ -168,7 +169,12 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
         setError("Doch couldn't connect. ElevenLabs may be slow right now. Try again in a minute.");
         setPhase("error");
       }, CONNECT_TIMEOUT_MS);
-      const transport = "signedUrl" in link ? { signedUrl: link.signedUrl, connectionType: "websocket" as const } : { conversationToken: link.conversationToken, connectionType: "webrtc" as const };
+      const transport =
+        "signedUrl" in link
+          ? { signedUrl: link.signedUrl, connectionType: "websocket" as const }
+          : "conversationToken" in link
+            ? { conversationToken: link.conversationToken, connectionType: "webrtc" as const }
+            : { agentId: link.agentId, connectionType: "webrtc" as const };
       conversation.startSession({
         ...transport,
         dynamicVariables: {

@@ -1,11 +1,13 @@
 // Gives the browser what it needs to talk to Doch EN, so the API key never leaves the server.
-// First choice: a signed WebSocket link. If ElevenLabs is slow to make one (as during their
-// outage on 13 Oct), fall back to a WebRTC token, which comes from a different endpoint.
+// First choice: a signed WebSocket link, then a WebRTC token. If ElevenLabs is slow to give
+// either (as during their outage on 13 Oct, when requests with our key hung), the browser
+// connects to the agent directly by its ID. That only works while the agent is public:
+// switch on authentication in ElevenLabs before going live, and this last step stops working.
 
 import { requireEnv } from "@/lib/proof/config";
 
-const SIGNED_URL_TIMEOUT_MS = 10_000;
-const TOKEN_TIMEOUT_MS = 30_000;
+const SIGNED_URL_TIMEOUT_MS = 8_000;
+const TOKEN_TIMEOUT_MS = 8_000;
 
 async function ask<T>(path: string, timeoutMs: number): Promise<T> {
   const res = await fetch(`https://api.elevenlabs.io/v1/convai/conversation/${path}?agent_id=${encodeURIComponent(process.env.ELEVENLABS_AGENT_ID_BRIEFING!)}`, {
@@ -44,11 +46,7 @@ export async function GET() {
     }
     throw new Error("No token in the reply.");
   } catch (err) {
-    const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
-    console.error("[briefing/session] WebRTC token failed:", err instanceof Error ? err.message : err);
-    return Response.json(
-      { error: timedOut ? "ElevenLabs isn't answering right now. Try again in a few minutes." : "Couldn't connect to Doch. Try again in a moment." },
-      { status: timedOut ? 504 : 502 },
-    );
+    console.error("[briefing/session] WebRTC token failed, letting the browser connect directly:", err instanceof Error ? err.message : err);
+    return Response.json({ agentId: process.env.ELEVENLABS_AGENT_ID_BRIEFING });
   }
 }
