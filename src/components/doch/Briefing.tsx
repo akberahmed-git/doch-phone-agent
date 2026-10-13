@@ -14,6 +14,10 @@ type Bubble = { role: "doch" | "you"; text: string };
 export type TypedDetail = { label: string; value: string };
 type FieldRequest = { label: string; kind: "number" | "text"; resolve: (result: string) => void };
 
+const LINK_MAX_AGE_MS = 10 * 60_000; // ElevenLabs links expire after about 15 minutes
+const LINK_TIMEOUT_MS = 20_000;
+const CONNECT_TIMEOUT_MS = 20_000;
+
 // Doch never shares these by voice, so it never collects them on screen either.
 const NEVER_COLLECT = /birth|geburt|insurance|versicher|iban|bank|card|karte|pin|password|passwort/i;
 
@@ -49,6 +53,30 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
   const [typed, setTyped] = useState<TypedDetail[]>([]);
   const typedRef = useRef<TypedDetail[]>([]);
 
+  // Getting a link from ElevenLabs can take a while, so ask for one as soon as the screen opens.
+  const linkRef = useRef<{ url: string; at: number } | null>(null);
+  const connectTimer = useRef<number | null>(null);
+  const [slow, setSlow] = useState(false);
+
+  async function fetchLink(): Promise<string> {
+    const res = await fetch("/api/briefing/session", { cache: "no-store", signal: AbortSignal.timeout(LINK_TIMEOUT_MS) });
+    const data = (await res.json().catch(() => ({}))) as { signedUrl?: string; error?: string };
+    if (!res.ok || !data.signedUrl) throw new Error(data.error ?? "Couldn't connect to Doch.");
+    return data.signedUrl;
+  }
+  async function prefetch() {
+    try {
+      linkRef.current = { url: await fetchLink(), at: Date.now() };
+    } catch {
+      linkRef.current = null; // start() will try again
+    }
+  }
+  useEffect(() => {
+    void prefetch();
+    // Only when the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const conversation = useConversation({
     clientTools: {
       // Doch EN asks for an order or customer number: show a field instead of having it said out loud.
@@ -64,6 +92,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
     },
     onConnect: ({ conversationId: id }) => {
       conversationId.current = id;
+      if (connectTimer.current) window.clearTimeout(connectTimer.current);
       setPhase("live");
     },
     onMessage: ({ message, role }) => {
@@ -84,6 +113,16 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
       console.error("[briefing]", message);
     },
   });
+
+  // After a few seconds of connecting, say it's still working.
+  useEffect(() => {
+    if (phase !== "connecting") return;
+    const timer = window.setTimeout(() => setSlow(true), 6000);
+    return () => {
+      window.clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [phase]);
 
   // Follow the newest bubble.
   useEffect(() => {
@@ -107,11 +146,19 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
       return;
     }
     try {
-      const res = await fetch("/api/briefing/session", { cache: "no-store" });
-      const data = (await res.json().catch(() => ({}))) as { signedUrl?: string; error?: string };
-      if (!res.ok || !data.signedUrl) throw new Error(data.error ?? "Couldn't connect to Doch.");
+      // Use the link fetched when the screen opened, if it's still fresh.
+      const ready = linkRef.current && Date.now() - linkRef.current.at < LINK_MAX_AGE_MS ? linkRef.current.url : null;
+      linkRef.current = null;
+      const signedUrl = ready ?? (await fetchLink());
+      // If ElevenLabs doesn't answer in time, stop waiting and say so.
+      connectTimer.current = window.setTimeout(() => {
+        if (conversationId.current) return;
+        conversation.endSession();
+        setError("Doch couldn't connect. ElevenLabs may be slow right now. Try again in a minute.");
+        setPhase("error");
+      }, CONNECT_TIMEOUT_MS);
       conversation.startSession({
-        signedUrl: data.signedUrl,
+        signedUrl,
         connectionType: "websocket",
         dynamicVariables: {
           // Different names, so whichever the Doch EN prompt uses is filled.
@@ -123,8 +170,11 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
         },
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't connect to Doch.");
+      setError(err instanceof Error && err.name !== "AbortError" ? err.message : "Doch couldn't connect. ElevenLabs may be slow right now. Try again in a minute.");
       setPhase("error");
+    } finally {
+      // Have a fresh link ready for next time.
+      void prefetch();
     }
   }
 
@@ -170,7 +220,9 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
     phase === "idle"
       ? "Tap to start"
       : phase === "connecting"
-        ? "Connecting…"
+        ? slow
+          ? "Still connecting…"
+          : "Connecting…"
         : phase === "writing"
           ? "Writing up the plan…"
           : phase === "error"
@@ -216,7 +268,8 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
               {error}
             </p>
           )}
-          {bubbles.length === 0 && phase !== "live" && (
+          {phase === "connecting" && slow && <p className="supporting brief-hint">ElevenLabs is taking longer than usual. Hang on a few more seconds.</p>}
+          {bubbles.length === 0 && phase !== "live" && phase !== "connecting" && (
             <p className="supporting brief-hint">Talk in English, like you would to a friend. Doch asks what it needs, then writes up the plan for you to check.</p>
           )}
           <div className="brief-chat">
