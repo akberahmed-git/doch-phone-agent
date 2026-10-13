@@ -417,3 +417,12 @@
    scroll-padding makes "scroll to the newest message" stop above the pill too. */
 .brief-scroll { padding-bottom: 84px !important; scroll-padding-bottom: 72px; }
 
+
+/* While Doch EN's notes become the plan */
+.brief-writing { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #fff; animation: doch-fade-in .3s ease-out; }
+.brief-writing > span:last-child { display: grid; gap: 2px; }
+.brief-writing strong { font-size: 15px; font-weight: 600; }
+.brief-writing small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.brief-spinner { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid #e2e2e7; border-top-color: var(--ink); animation: doch-spin .8s linear infinite; }
+@keyframes doch-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .brief-spinner { animation-duration: 2.4s; } }

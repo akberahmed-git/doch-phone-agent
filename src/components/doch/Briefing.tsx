@@ -175,7 +175,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
   // Follow the newest bubble.
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [bubbles.length, field, typed.length]);
+  }, [bubbles.length, field, typed.length, phase]);
 
   async function start() {
     if (!selected) {
@@ -365,6 +365,15 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
                   setField(null);
                 }}
               />
+            )}
+            {phase === "writing" && (
+              <div className="brief-writing" role="status" aria-live="polite">
+                <span className="brief-spinner" aria-hidden="true" />
+                <span>
+                  <strong>Writing up your plan</strong>
+                  <small>This takes a few seconds. You&apos;ll check it before Doch calls.</small>
+                </span>
+              </div>
             )}
             <div ref={chatEnd} />
           </div>
