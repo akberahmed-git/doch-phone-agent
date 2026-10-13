@@ -3,7 +3,7 @@
 // The New call screen: pick who to call, then brief Doch EN by voice, in English.
 // When the briefing ends, what Doch EN collected becomes the plan.
 
-import { ProviderNotice, useProviderStatus } from "./ProviderStatus";
+import { PROVIDER_DOWN_NOTE, useProviderStatus } from "./ProviderStatus";
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useEffect, useRef, useState } from "react";
 import type { BriefingResult } from "@/lib/briefing";
@@ -150,7 +150,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
       // Nothing was said: ElevenLabs connected but never got going (seen during their outage).
       // There's no briefing to write up, so say what happened instead.
       if (messageCount.current === 0) {
-        setError(userEnded.current ? "" : "Doch connected but couldn't start talking. ElevenLabs may be having problems. Try again in a few minutes.");
+        setError(userEnded.current ? "" : "Doch connected but couldn't start talking. Try again in a few minutes.");
         setPhase(userEnded.current ? "idle" : "error");
         return;
       }
@@ -207,7 +207,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
       connectTimer.current = window.setTimeout(() => {
         if (conversationId.current) return;
         conversation.endSession();
-        setError("Doch couldn't connect. ElevenLabs may be slow right now. Try again in a minute.");
+        setError("Doch couldn't connect. Try again in a minute.");
         setPhase("error");
       }, CONNECT_TIMEOUT_MS);
       const transport =
@@ -228,7 +228,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
         },
       });
     } catch (err) {
-      setError(err instanceof Error && err.name !== "AbortError" ? err.message : "Doch couldn't connect. ElevenLabs may be slow right now. Try again in a minute.");
+      setError(err instanceof Error && err.name !== "AbortError" ? err.message : "Doch couldn't connect. Try again in a minute.");
       setPhase("error");
     } finally {
       // Have a fresh link ready for next time.
@@ -309,7 +309,6 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
           </button>
         </div>
         <p className="supporting lookup">Don&apos;t know who to call? Look them up on Doctolib or Maps first, then add the number.</p>
-        <ProviderNotice status={provider} />
         <section className="voice-section">
           <p className="section-label">TELL DOCH WHAT IT&apos;S ABOUT</p>
           <button
@@ -329,9 +328,10 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
           {error && (
             <p className="action-error brief-error" role="alert">
               {error}
+              {provider.degraded && ` ${PROVIDER_DOWN_NOTE}`}
             </p>
           )}
-          {phase === "connecting" && slow && !provider.degraded && <p className="supporting brief-hint">This is taking longer than usual. Hang on a few more seconds.</p>}
+          {phase === "connecting" && slow && <p className="supporting brief-hint">This is taking longer than usual. Hang on a few more seconds.</p>}
           {bubbles.length === 0 && phase !== "live" && phase !== "connecting" && (
             <p className="supporting brief-hint">Talk in English, like you would to a friend. Doch asks what it needs, then writes up the plan for you to check.</p>
           )}

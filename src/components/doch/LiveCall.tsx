@@ -3,7 +3,7 @@
 // The live call screen: real captions (English on top, German below),
 // call status, and the Needs you sheet when Doch asks the user something.
 
-import { ProviderNotice, useProviderStatus } from "./ProviderStatus";
+import { PROVIDER_DOWN_NOTE, useProviderStatus } from "./ProviderStatus";
 import { useEffect, useRef, useState } from "react";
 import { getRecognition, hasRecognition, type Recognition } from "@/lib/speech";
 import type { LineItem, LiveCallState, QuestionItem } from "./types";
@@ -170,14 +170,15 @@ export function LiveCall({
               <div className="call-error">
                 <strong>The call didn&apos;t start</strong>
                 {state.error}
+                {provider.degraded && ` ${PROVIDER_DOWN_NOTE}`}
               </div>
             )}
-            {(failedToStart || (!ended && state.error)) && <ProviderNotice status={provider} />}
             {ended && !failedToStart && <p className="call-ended-copy">Call ended · {formatTime(state.durationSec ?? 0)}</p>}
             {!ended && state.error && (
               <div className="call-error">
                 <strong>Something went wrong on our side</strong>
                 {state.error}
+                {provider.degraded && ` ${PROVIDER_DOWN_NOTE}`}
               </div>
             )}
           </div>

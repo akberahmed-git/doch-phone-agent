@@ -1,11 +1,13 @@
 "use client";
 
-// A calm note when ElevenLabs, the voice service Doch runs on, is having problems.
-// Shown on the briefing and before a call, so a slow start doesn't look like the user's fault.
+// Is ElevenLabs, the voice service Doch runs on, having problems? Only used to explain an error
+// after something has already failed, never as a warning up front.
 
 import { useEffect, useState } from "react";
 
 type Status = { degraded: boolean; incident: string | null };
+
+export const PROVIDER_DOWN_NOTE = "ElevenLabs, the voice service Doch runs on, is having problems right now, so this isn't you.";
 
 export function useProviderStatus(): Status {
   const [status, setStatus] = useState<Status>({ degraded: false, incident: null });
@@ -17,7 +19,7 @@ export function useProviderStatus(): Status {
         const data = (await res.json()) as Status;
         if (alive) setStatus({ degraded: Boolean(data.degraded), incident: data.incident ?? null });
       } catch {
-        // Can't tell: show nothing.
+        // Can't tell: say nothing extra.
       }
     };
     void check();
@@ -28,19 +30,4 @@ export function useProviderStatus(): Status {
     };
   }, []);
   return status;
-}
-
-export function ProviderNotice({ status }: { status: Status }) {
-  if (!status.degraded) return null;
-  return (
-    <div className="provider-notice" role="status">
-      <strong>ElevenLabs is having problems right now</strong>
-      <span>
-        Doch runs on their voice service, so it may be slow to start or the call may drop. This isn&apos;t you or your phone.{" "}
-        <a href="https://status.elevenlabs.io" target="_blank" rel="noreferrer">
-          Check their status
-        </a>
-      </span>
-    </div>
-  );
 }
