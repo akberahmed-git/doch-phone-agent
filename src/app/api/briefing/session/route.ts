@@ -8,7 +8,7 @@ export async function GET() {
     const started = Date.now();
     const res = await fetch(
       `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(process.env.ELEVENLABS_AGENT_ID_BRIEFING!)}`,
-      { headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY! }, cache: "no-store", signal: AbortSignal.timeout(15_000) },
+      { headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY! }, cache: "no-store", signal: AbortSignal.timeout(40_000) },
     );
     const data = (await res.json().catch(() => ({}))) as { signed_url?: string; detail?: unknown };
     if (!res.ok || !data.signed_url) {

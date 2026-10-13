@@ -15,8 +15,8 @@ export type TypedDetail = { label: string; value: string };
 type FieldRequest = { label: string; kind: "number" | "text"; resolve: (result: string) => void };
 
 const LINK_MAX_AGE_MS = 10 * 60_000; // ElevenLabs links expire after about 15 minutes
-const LINK_TIMEOUT_MS = 20_000;
-const CONNECT_TIMEOUT_MS = 20_000;
+const LINK_TIMEOUT_MS = 45_000;
+const CONNECT_TIMEOUT_MS = 30_000;
 
 // Doch never shares these by voice, so it never collects them on screen either.
 const NEVER_COLLECT = /birth|geburt|insurance|versicher|iban|bank|card|karte|pin|password|passwort/i;
@@ -279,7 +279,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
               {error}
             </p>
           )}
-          {phase === "connecting" && slow && <p className="supporting brief-hint">ElevenLabs is taking longer than usual. Hang on a few more seconds.</p>}
+          {phase === "connecting" && slow && <p className="supporting brief-hint">ElevenLabs is slow today. This can take up to half a minute.</p>}
           {bubbles.length === 0 && phase !== "live" && phase !== "connecting" && (
             <p className="supporting brief-hint">Talk in English, like you would to a friend. Doch asks what it needs, then writes up the plan for you to check.</p>
           )}
