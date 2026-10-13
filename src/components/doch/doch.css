@@ -393,3 +393,11 @@
 .writing-row { display: flex; align-items: center; gap: 8px; }
 .inline-link { padding: 6px 0 0; font-size: 14px; }
 .simple-rows .shared-item { color: var(--ink); }
+
+/* Field Doch EN shows for an order or customer number */
+.typed-field { align-self: stretch; display: grid; gap: 6px; padding: 12px 13px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); animation: doch-fade-in .4s ease-out; }
+.typed-field label { color: var(--muted); font-size: 12px; }
+.typed-field input { width: 100%; height: 36px; padding: 0; border: 0; outline: 0; background: transparent; font-size: 20px; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+.typed-field input[aria-invalid="true"] { color: var(--error); }
+.typed-field-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.typed-field-actions .primary-button { width: auto; min-height: 40px; padding: 8px 20px; font-size: 15px; }

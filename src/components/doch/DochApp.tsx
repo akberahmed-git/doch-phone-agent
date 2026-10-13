@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./doch.css";
 import { LiveCall, callSeconds } from "./LiveCall";
 import type { BriefingResult } from "@/lib/briefing";
-import { Brief } from "./Briefing";
+import { Brief, type TypedDetail } from "./Briefing";
 import {
   AddContactSheet,
   CallReport,
@@ -46,12 +46,13 @@ const defaultPlan: Plan = {
 
 // What Doch EN collected, on top of the contact already picked. Anything it didn't
 // collect stays empty, so the plan shows it as missing instead of keeping old values.
-function planFromBriefing(plan: Plan, f: BriefingResult): Plan {
+function planFromBriefing(plan: Plan, f: BriefingResult, typed: TypedDetail[]): Plan {
   return {
     ...plan,
     goal: f.call_goal ?? "",
     connection: f.connection ?? plan.connection,
-    facts: [f.cleared_details, f.extra_facts].filter(Boolean).join("; "),
+    // Numbers the user typed on screen go straight in, never through the conversation.
+    facts: [f.cleared_details, f.extra_facts, ...typed.map((t) => `${t.label}: ${t.value}`)].filter(Boolean).join("; "),
     times: f.available_times ?? "",
     ifNotPossible: f.if_not_possible?.toLowerCase().includes("earliest") ? "earliest" : "check",
     proxyChoice: f.proxy_reason ? "other" : "none",
@@ -308,8 +309,8 @@ export default function DochApp() {
               firstName={profile.fullName.split(" ")[0] || "there"}
               fullName={profile.fullName}
               connection={plan.connection}
-              onBriefed={(fields) => {
-                updatePlan(planFromBriefing(plan, fields));
+              onBriefed={(fields, typed) => {
+                updatePlan(planFromBriefing(plan, fields, typed));
                 setPlanOpen(true);
               }}
             />

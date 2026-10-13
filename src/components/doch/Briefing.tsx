@@ -11,6 +11,11 @@ import { PageTitle, PrimaryButton, Shell, type MainScreen } from "./ui";
 
 type Phase = "idle" | "connecting" | "live" | "writing" | "error";
 type Bubble = { role: "doch" | "you"; text: string };
+export type TypedDetail = { label: string; value: string };
+type FieldRequest = { label: string; kind: "number" | "text"; resolve: (result: string) => void };
+
+// Doch never shares these by voice, so it never collects them on screen either.
+const NEVER_COLLECT = /birth|geburt|insurance|versicher|iban|bank|card|karte|pin|password|passwort/i;
 
 type Props = {
   contacts: ContactInfo[];
@@ -22,7 +27,7 @@ type Props = {
   firstName: string;
   fullName: string;
   connection: string;
-  onBriefed: (fields: BriefingResult) => void;
+  onBriefed: (fields: BriefingResult, typed: TypedDetail[]) => void;
 };
 
 export function Brief(props: Props) {
@@ -40,8 +45,23 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
   const conversationId = useRef<string | null>(null);
   const userEnded = useRef(false);
   const chatEnd = useRef<HTMLDivElement>(null);
+  const [field, setField] = useState<FieldRequest | null>(null);
+  const [typed, setTyped] = useState<TypedDetail[]>([]);
+  const typedRef = useRef<TypedDetail[]>([]);
 
   const conversation = useConversation({
+    clientTools: {
+      // Doch EN asks for an order or customer number: show a field instead of having it said out loud.
+      show_input_field: (params: Record<string, unknown>) => {
+        const label = String(params.label ?? "Number").slice(0, 60);
+        if (NEVER_COLLECT.test(label)) {
+          return "not_allowed: Doch never collects or shares this. Tell the user it won't be shared and carry on.";
+        }
+        return new Promise<string>((resolve) => {
+          setField({ label, kind: params.kind === "text" ? "text" : "number", resolve });
+        });
+      },
+    },
     onConnect: ({ conversationId: id }) => {
       conversationId.current = id;
       setPhase("live");
@@ -68,11 +88,14 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
   // Follow the newest bubble.
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [bubbles.length]);
+  }, [bubbles.length, field, typed.length]);
 
   async function start() {
     setError("");
     setBubbles([]);
+    setTyped([]);
+    typedRef.current = [];
+    setField(null);
     userEnded.current = false;
     conversationId.current = null;
     setPhase("connecting");
@@ -115,7 +138,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
         const data = (await res.json().catch(() => ({}))) as { status?: string; fields?: BriefingResult; error?: string };
         if (data.status === "done" && data.fields) {
           setPhase("idle");
-          onBriefed(data.fields);
+          onBriefed(data.fields, typedRef.current);
           return;
         }
         if (data.status === "failed" || (!res.ok && res.status !== 502)) break;
@@ -131,6 +154,8 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
   function reviewPlan() {
     if (phase === "live" || phase === "connecting") {
       userEnded.current = true;
+      field?.resolve("skipped");
+      setField(null);
       conversation.endSession();
       if (!conversationId.current) setPhase("idle");
       return;
@@ -201,6 +226,30 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
                 <p>{b.role === "you" ? `“${b.text}”` : b.text}</p>
               </div>
             ))}
+            {typed.map((t) => (
+              <div className="brief-message you" key={t.label}>
+                <small>You typed</small>
+                <p>
+                  {t.label}: {t.value}
+                </p>
+              </div>
+            ))}
+            {field && (
+              <TypedField
+                request={field}
+                onDone={(value) => {
+                  if (value) {
+                    const next = [...typedRef.current.filter((t) => t.label !== field.label), { label: field.label, value }];
+                    typedRef.current = next;
+                    setTyped(next);
+                    field.resolve("saved: the user typed it and it's in the plan. Don't ask them to say it.");
+                  } else {
+                    field.resolve("skipped: the user didn't type it. Ask if they want to go without it.");
+                  }
+                  setField(null);
+                }}
+              />
+            )}
             <div ref={chatEnd} />
           </div>
         </section>
@@ -209,5 +258,62 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
         <PrimaryButton onClick={reviewPlan}>{phase === "live" || phase === "connecting" ? "Done, review the plan" : phase === "writing" ? "Writing up the plan…" : "Review the plan"}</PrimaryButton>
       </div>
     </Shell>
+  );
+}
+
+// The field Doch EN puts on screen for an order or customer number.
+function TypedField({ request, onDone }: { request: FieldRequest; onDone: (value: string | null) => void }) {
+  const [value, setValue] = useState("");
+  const [error, setError] = useState("");
+  const clean = value.trim();
+  function save() {
+    if (!clean) {
+      setError(`Type the ${request.label.toLowerCase()} first, or skip it.`);
+      return;
+    }
+    if (request.kind === "number" && !/^[\d\s/-]{3,30}$/.test(clean)) {
+      setError("Use digits only. Check for typos.");
+      return;
+    }
+    onDone(clean);
+  }
+  return (
+    <form
+      className="typed-field"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <label htmlFor="typed-field-input">{request.label}</label>
+      <input
+        id="typed-field-input"
+        value={value}
+        onChange={(e) => {
+          setValue(request.kind === "number" ? e.target.value.replace(/[^\d\s/-]/g, "") : e.target.value);
+          if (error) setError("");
+        }}
+        inputMode={request.kind === "number" ? "numeric" : "text"}
+        autoComplete="off"
+        autoFocus
+        aria-invalid={error ? true : undefined}
+        maxLength={40}
+      />
+      {error ? (
+        <small className="field-message" role="alert">
+          {error}
+        </small>
+      ) : (
+        <small className="field-hint">Safer than saying it. Doch reads it to them during the call.</small>
+      )}
+      <div className="typed-field-actions">
+        <button type="submit" className="primary-button">
+          Save
+        </button>
+        <button type="button" className="text-link" onClick={() => onDone(null)}>
+          Skip
+        </button>
+      </div>
+    </form>
   );
 }
