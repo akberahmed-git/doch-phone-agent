@@ -9,6 +9,7 @@ export type CallSummary = {
   shared: string[]; // personal details Doch actually said
   nextSteps: string[];
   userAnswers: string[];
+  appointment: { date: string; time: string; what: string } | null; // date as YYYY-MM-DD, time as HH:MM
 };
 
 export type SummaryInput = {
@@ -25,14 +26,15 @@ const SYSTEM = `You write the after-call report for Doch, an AI that made a phon
 Use only what the transcript shows. Never guess, never fill gaps, never add advice.
 The German lines are the source of truth; the English is a machine translation and can be wrong.
 The transcript comes from speech recognition and may contain misheard words: if something is unclear, leave it out or say it was unclear.
-Write in plain, short English. No em dashes. Dates as "Thu 15 Oct", times as "10:00".`;
+Write in plain, short English. No em dashes. Dates as "Thu 15 Oct", times as "10:00".
+Refer to the user by their full name or as "you", never by surname alone.`;
 
 const TOOL = {
   name: "report",
   description: "The after-call report shown to the user.",
   input_schema: {
     type: "object",
-    required: ["outcome", "headline", "detail", "agreed", "shared", "nextSteps", "userAnswers"],
+    required: ["outcome", "headline", "detail", "agreed", "shared", "nextSteps", "userAnswers", "appointment"],
     properties: {
       outcome: {
         type: "string",
@@ -45,6 +47,16 @@ const TOOL = {
       shared: { type: "array", items: { type: "string" }, description: "Each personal detail Doch actually said on the call, e.g. 'Name', 'Address: Beispielstraße 12'. Empty if none." },
       nextSteps: { type: "array", items: { type: "string" }, description: "What happens next and who does it, e.g. 'The technician comes Thu 15 Oct at 10:00', 'You get the invoice by email by Friday', 'Call back to confirm'. Empty if nothing." },
       userAnswers: { type: "array", items: { type: "string" }, description: "Questions Doch asked the user during the call and their answers, as 'Question → answer'. Empty if none." },
+      appointment: {
+        type: ["object", "null"],
+        description: "Only if an appointment or visit was clearly agreed and confirmed by both sides. Null otherwise.",
+        properties: {
+          date: { type: "string", description: "YYYY-MM-DD, worked out from today's date." },
+          time: { type: "string", description: "HH:MM, 24-hour." },
+          what: { type: "string", description: "A few words, e.g. 'Check-up at Praxis Dr. Ahmad', 'Technician visit'." },
+        },
+        required: ["date", "time", "what"],
+      },
     },
   },
 } as const;
@@ -65,22 +77,31 @@ ${answers}
 Transcript:
 ${transcript || "(empty)"}`;
 
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": process.env.ANTHROPIC_API_KEY,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: process.env.ANTHROPIC_SUMMARY_MODEL || "claude-sonnet-5-5",
-      max_tokens: 1200,
-      system: SYSTEM,
-      tools: [TOOL],
-      tool_choice: { type: "tool", name: "report" },
-      messages: [{ role: "user", content: user }],
-    }),
-  });
+  const ask = (model: string) =>
+    fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": process.env.ANTHROPIC_API_KEY!,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 1500,
+        system: SYSTEM,
+        tools: [TOOL],
+        tool_choice: { type: "tool", name: "report" },
+        messages: [{ role: "user", content: user }],
+      }),
+    });
+  // Sonnet first; if that model isn't available on this key, the translation model (Haiku) does it.
+  const primary = process.env.ANTHROPIC_SUMMARY_MODEL || "claude-sonnet-5-5";
+  let res = await ask(primary);
+  if (!res.ok) {
+    console.error(`[summary] ${primary} said ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    const fallback = process.env.ANTHROPIC_TRANSLATE_MODEL || "claude-haiku-5-5";
+    res = await ask(fallback);
+  }
   if (!res.ok) throw new Error(`Claude summary failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
   const data = (await res.json()) as { content: Array<{ type: string; input?: unknown }> };
   const out = data.content.find((c) => c.type === "tool_use")?.input as Partial<CallSummary> | undefined;
@@ -94,5 +115,9 @@ ${transcript || "(empty)"}`;
     shared: list(out.shared),
     nextSteps: list(out.nextSteps),
     userAnswers: list(out.userAnswers),
+    appointment:
+      out.appointment && typeof out.appointment === "object" && /^\d{4}-\d{2}-\d{2}$/.test(String(out.appointment.date ?? ""))
+        ? { date: String(out.appointment.date), time: String(out.appointment.time ?? ""), what: String(out.appointment.what ?? "") }
+        : null,
   };
 }

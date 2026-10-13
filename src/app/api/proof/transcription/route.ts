@@ -36,6 +36,8 @@ export async function POST(request: Request) {
     try {
       german = (JSON.parse(String(form.get("TranscriptionData") ?? "{}")) as { transcript?: string })
         .transcript?.trim() ?? "";
+      // The recogniser writes numbers as digits, which turns "eine KI" into "1 KI".
+      german = german.replace(/\b1 (KI|Frage|Moment|Termin)\b/g, (_m, word: string) => (word === "Moment" || word === "Termin" ? `einen ${word}` : `eine ${word}`));
     } catch {
       german = "";
     }
