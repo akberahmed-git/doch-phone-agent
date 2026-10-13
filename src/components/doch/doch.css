@@ -105,7 +105,6 @@
 .calls-empty p { max-width: 295px; margin-top: 9px; color: var(--muted); font-size: 15px; line-height: 1.45; }
 .calls-empty .primary-button { margin-top: 25px; }
 
-.brief-scroll { padding-bottom: 104px !important; }
 .chip-scroll { display: flex; gap: 8px; margin: -3px -16px 0; padding: 3px 16px 7px; overflow-x: auto; scrollbar-width: none; }
 .chip-scroll button { flex: 0 0 auto; min-height: 36px; padding: 8px 13px; border: 0; border-radius: 99px; background: #fff; font-size: 14px; white-space: nowrap; }
 .chip-scroll button.selected { background: var(--ink); color: #fff; }
@@ -413,6 +412,8 @@
 
 /* Quiet exit on the briefing screen (Doch EN ends the briefing itself) */
 .brief-exit { position: absolute; z-index: 7; left: 16px; right: 16px; bottom: 86px; text-align: center; }
-.brief-exit .text-link { padding: 10px 16px; border-radius: 99px; background: rgb(242 242 247 / 92%); color: #55555a; font-size: 14px; backdrop-filter: blur(8px); }
-.brief-scroll { padding-bottom: 70px !important; }
+.brief-exit .text-link { padding: 10px 18px; border-radius: 99px; background: #fff; color: var(--ink); font-size: 14px; box-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 4px 14px rgb(0 0 0 / 8%); }
+/* Room under the last message for the End briefing pill, so text always sits above it.
+   scroll-padding makes "scroll to the newest message" stop above the pill too. */
+.brief-scroll { padding-bottom: 84px !important; scroll-padding-bottom: 72px; }
 
