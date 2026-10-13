@@ -5,6 +5,7 @@
 // and a typed answer as a fallback. Rough on purpose; the real app gets the designed version.
 
 import { useEffect, useRef, useState } from "react";
+import { getRecognition, type Recognition } from "@/lib/speech";
 
 export type Question = {
   id: string;
@@ -13,26 +14,6 @@ export type Question = {
   options: string[];
   expiresAt: string;
 };
-
-type Recognition = {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-};
-
-function getRecognition(): Recognition | null {
-  const w = window as unknown as {
-    SpeechRecognition?: new () => Recognition;
-    webkitSpeechRecognition?: new () => Recognition;
-  };
-  const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-  return Ctor ? new Ctor() : null;
-}
 
 export default function NeedsYouSheet({ question, onDone }: { question: Question; onDone: () => void }) {
   const [secondsLeft, setSecondsLeft] = useState(0);
