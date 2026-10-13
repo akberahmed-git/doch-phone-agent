@@ -1,5 +1,7 @@
 // Shared types for the Doch app screens.
 
+import type { CallSummary } from "@/lib/summary";
+
 // What Doch DE gets for one call. Until the Doch EN hand-over is built,
 // the user fills these in by hand on the plan sheet. Everything is in English
 // (Doch reads English and speaks German), except germanName, which Doch says word for word.
@@ -63,6 +65,8 @@ export type FinishedCall = {
   error: string | null;
   timeline: TimelineItem[];
   finishedAt: number;
+  summaryState?: "pending" | "done" | "failed";
+  summary?: CallSummary;
 };
 
 export type SampleReportKind = "done" | "no-answer" | "declined" | "hung-up" | "follow-up";

@@ -9,7 +9,7 @@ import { ChoiceField, PhoneField, SelectField, TextField, useValidation } from "
 import { Transcript } from "./LiveCall";
 import { VerifyStep, useVerification } from "./VerifyStep";
 import { PROXY_OPTIONS, emailError, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, requiredError } from "./validation";
-import type { FinishedCall, Plan, Profile, SampleReportKind } from "./types";
+import type { FinishedCall, Plan, Profile, QuestionItem, SampleReportKind } from "./types";
 import { BackButton, Icon, PageTitle, PrimaryButton, SheetFrame, Shell, StatusPill, formatTime, type MainScreen } from "./ui";
 
 /* ---------- Setup ---------- */
@@ -123,7 +123,11 @@ const sampleRows: Array<[string, string, string, SampleReportKind]> = [
 export function callOutcome(call: FinishedCall): { line: string; pill: string } {
   switch (call.endReason) {
     case "completed":
-      return { line: `Call finished · ${formatTime(call.durationSec)}`, pill: "Finished" };
+      if (call.summary) {
+        const pill = call.summary.outcome === "done" ? "Done" : call.summary.outcome === "follow-up" ? "Follow up" : "Not done";
+        return { line: [call.summary.headline, call.summary.detail].filter(Boolean).join(" · "), pill };
+      }
+      return { line: call.summaryState === "pending" ? "Writing the summary…" : `Call finished · ${formatTime(call.durationSec)}`, pill: "Finished" };
     case "no-answer":
       return { line: "No one picked up", pill: "No answer" };
     case "busy":
@@ -530,22 +534,37 @@ const reportTitle: Record<FinishedCall["endReason"], string> = {
   error: "The call didn't go through",
 };
 
-export function CallReport({ call, done, again }: { call: FinishedCall; done: () => void; again: () => void }) {
+function ReportList({ items }: { items: string[] }) {
+  return (
+    <div className="list-section report-group">
+      {items.map((item, i) => (
+        <p key={i}>{item}</p>
+      ))}
+    </div>
+  );
+}
+
+export function CallReport({ call, done, again, retrySummary }: { call: FinishedCall; done: () => void; again: () => void; retrySummary: () => void }) {
   const [showTranscript, setShowTranscript] = useState(false);
   const talked = call.endReason === "completed";
-  const answers = call.timeline.filter((i) => i.kind === "question");
+  const summary = talked ? call.summary : undefined;
+  const writing = talked && call.summaryState === "pending";
+  const answers = call.timeline.filter((i): i is QuestionItem => i.kind === "question");
   const lines = call.timeline.filter((i) => i.kind === "line" && i.final);
-  const meta = talked
-    ? `With ${call.plan.contactName} · ${formatTime(call.durationSec)}`
-    : call.endReason === "failed" || call.endReason === "error"
-      ? call.error || "Nothing was shared."
-      : "Nothing was shared.";
+  const title = summary ? summary.headline : reportTitle[call.endReason];
+  const meta = summary
+    ? summary.detail || `With ${call.plan.contactName}`
+    : talked
+      ? `With ${call.plan.contactName} · ${formatTime(call.durationSec)}`
+      : call.endReason === "failed" || call.endReason === "error"
+        ? call.error || "Nothing was shared."
+        : "Nothing was shared.";
   return (
     <Shell>
       <main className="screen-scroll report-scroll">
         <div className="report-heading">
           <BackButton onClick={done} />
-          <PageTitle>{reportTitle[call.endReason]}</PageTitle>
+          <PageTitle>{title}</PageTitle>
         </div>
         <div className="outcome-meta">
           <p>{meta}</p>
@@ -554,34 +573,64 @@ export function CallReport({ call, done, again }: { call: FinishedCall; done: ()
         {talked && (
           <>
             <p className="section-label">WHAT WAS AGREED</p>
-            <div className="list-section report-group muted">
-              <p>The written summary isn&apos;t built yet. Everything that was said is in the transcript below.</p>
-            </div>
-            <p className="section-label">WHAT DOCH COULD SHARE</p>
-            <div className="list-section report-group simple-rows">
-              <p>
-                <span>Details</span>
-                <strong>{call.plan.facts || "Your name"}</strong>
-              </p>
-              <p>
-                <span>Mobile</span>
-                <strong>As caller ID</strong>
-              </p>
-            </div>
+            {writing ? (
+              <div className="list-section report-group muted writing-row">
+                <span className="pulse-dot" />
+                <p>Writing the summary from the call…</p>
+              </div>
+            ) : summary ? (
+              summary.agreed.length > 0 ? (
+                <ReportList items={summary.agreed} />
+              ) : (
+                <div className="list-section report-group muted">
+                  <p>Nothing was agreed on this call.</p>
+                </div>
+              )
+            ) : (
+              <div className="list-section report-group muted">
+                <p>Couldn&apos;t write the summary. Everything that was said is in the transcript below.</p>
+                <button className="text-link inline-link" type="button" onClick={retrySummary}>
+                  Try again
+                </button>
+              </div>
+            )}
+            {summary && summary.nextSteps.length > 0 && (
+              <>
+                <p className="section-label">WHAT HAPPENS NEXT</p>
+                <ReportList items={summary.nextSteps} />
+              </>
+            )}
+            <p className="section-label">WHAT DOCH SHARED</p>
+            {summary ? (
+              <div className="list-section report-group simple-rows">
+                {summary.shared.map((item, i) => (
+                  <p key={i}>
+                    <span>{item}</span>
+                  </p>
+                ))}
+                <p>
+                  <span>Your mobile number</span>
+                  <strong>As caller ID</strong>
+                </p>
+              </div>
+            ) : (
+              <div className="list-section report-group simple-rows">
+                <p>
+                  <span>Allowed</span>
+                  <strong>{call.plan.facts || "Your name"}</strong>
+                </p>
+                <p>
+                  <span>Your mobile number</span>
+                  <strong>As caller ID</strong>
+                </p>
+              </div>
+            )}
           </>
         )}
         {answers.length > 0 && (
           <>
             <p className="section-label">YOUR ANSWERS DURING THE CALL</p>
-            <div className="list-section report-group">
-              {answers.map((q) =>
-                q.kind === "question" ? (
-                  <p key={q.id}>
-                    {q.questionEn} → {q.state === "answered" && q.answer ? q.answer : "No answer (Doch said you'd get back to them)"}
-                  </p>
-                ) : null,
-              )}
-            </div>
+            <ReportList items={answers.map((q) => `${q.questionEn} → ${q.state === "answered" && q.answer ? q.answer : "No answer (Doch said you'd get back to them)"}`)} />
           </>
         )}
         {talked && (
@@ -596,6 +645,7 @@ export function CallReport({ call, done, again }: { call: FinishedCall; done: ()
                 <Transcript state={call} businessLabel={call.plan.contactName} />
               </div>
             )}
+            {summary && <p className="footer-copy">Summary written by AI from the call. The transcript is the full record.</p>}
           </>
         )}
       </main>

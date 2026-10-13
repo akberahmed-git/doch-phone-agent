@@ -388,3 +388,7 @@
 .chip-scroll button:disabled { opacity: .5; }
 .brief-error { margin-top: 10px; text-align: center; }
 .brief-hint { margin-top: 14px; text-align: center; }
+
+/* Call summary */
+.writing-row { display: flex; align-items: center; gap: 8px; }
+.inline-link { padding: 6px 0 0; font-size: 14px; }

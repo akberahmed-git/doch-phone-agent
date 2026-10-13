@@ -149,7 +149,8 @@ export default function DochApp() {
     /* eslint-disable-next-line react-hooks/set-state-in-effect */
     setCalls((list) => {
       const existing = list.find((c) => c.id === id);
-      return existing ? list.map((c) => (c.id === id ? { ...record, finishedAt: existing.finishedAt } : c)) : [record, ...list];
+      // Keep the summary fields already on the saved call.
+      return existing ? list.map((c) => (c.id === id ? { ...existing, ...record, finishedAt: existing.finishedAt } : c)) : [record, ...list];
     });
   }, [call]);
 
@@ -166,6 +167,58 @@ export default function DochApp() {
     }, 2000);
     return () => window.clearTimeout(timer);
   }, [endedCallId]);
+
+  // Write the summary a few seconds after a real conversation ends, once the last
+  // sentences and translations are in.
+  const callsRef = useRef(calls);
+  useEffect(() => {
+    callsRef.current = calls;
+  }, [calls]);
+  const summarise = useCallback(
+    async (id: string) => {
+      const setSummary = (patch: Partial<FinishedCall>) => setCalls((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+      const saved = callsRef.current.find((c) => c.id === id);
+      const lines = saved?.timeline.filter((i) => i.kind === "line" && i.final) ?? [];
+      if (!saved || lines.length === 0) {
+        setSummary({ summaryState: "failed" });
+        return;
+      }
+      setSummary({ summaryState: "pending" });
+      try {
+        const res = await fetch("/api/summary", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            userName: profile.fullName,
+            business: saved.plan.contactName,
+            goal: saved.plan.goal,
+            allowedFacts: saved.plan.facts,
+            today: new Date().toDateString(),
+            lines: lines.map((l) => (l.kind === "line" ? { speaker: l.speaker, german: l.german, english: l.english } : null)).filter(Boolean),
+            answers: saved.timeline
+              .filter((i) => i.kind === "question")
+              .map((q) => (q.kind === "question" ? { question: q.questionEn, answer: q.state === "answered" ? (q.answer ?? null) : null } : null))
+              .filter(Boolean),
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { summary?: FinishedCall["summary"] };
+        if (!res.ok || !data.summary) throw new Error("no summary");
+        setSummary({ summaryState: "done", summary: data.summary });
+      } catch {
+        setSummary({ summaryState: "failed" });
+      }
+    },
+    [profile.fullName],
+  );
+  const summarisedFor = useRef<string | null>(null);
+  const talkedCallId = call.phase === "ended" && call.endReason === "completed" && call.startedAt ? String(call.startedAt) : null;
+  useEffect(() => {
+    if (!talkedCallId || summarisedFor.current === talkedCallId) return;
+    summarisedFor.current = talkedCallId;
+    setCalls((list) => list.map((c) => (c.id === talkedCallId ? { ...c, summaryState: "pending" } : c)));
+    const timer = window.setTimeout(() => void summarise(talkedCallId), 6000);
+    return () => window.clearTimeout(timer);
+  }, [talkedCallId, summarise]);
 
   const navigate = useCallback((next: MainScreen) => setScreen(next), []);
 
@@ -282,7 +335,7 @@ export default function DochApp() {
             <Calls navigate={navigate} live={null} showSamples={showSamples} calls={calls} openLive={() => undefined} openCall={() => undefined} openSample={() => undefined} />
           )}
           {screen === "report" && sampleKind && <SampleReport kind={sampleKind} done={finishReport} again={() => callAgain()} />}
-          {screen === "report" && !sampleKind && reportCall && <CallReport call={reportCall} done={finishReport} again={() => callAgain(reportCall.plan)} />}
+          {screen === "report" && !sampleKind && reportCall && <CallReport call={reportCall} done={finishReport} again={() => callAgain(reportCall.plan)} retrySummary={() => void summarise(reportCall.id)} />}
           {screen === "contacts" && <Contacts contacts={contacts} navigate={navigate} openAdd={() => setAddOpen(true)} openDetail={setDetail} />}
           {screen === "profile" && (
             <ProfileScreen
