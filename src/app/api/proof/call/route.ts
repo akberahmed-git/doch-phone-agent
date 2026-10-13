@@ -1,6 +1,6 @@
 // Proof 1: place a call through Twilio, answered by Doch DE, with live transcription.
 //
-// 1. Twilio places the call from the verified caller ID.
+// 1. Twilio places the call from the user's verified number (or TWILIO_CALLER_ID).
 // 2. On pickup, <Start><Transcription> sends every line to our callback for captions.
 // 3. <Gather> listens until the business finishes its greeting (or 3 s of silence).
 // 4. /api/proof/connect then registers the call with ElevenLabs and hands it to Doch DE.
@@ -10,6 +10,7 @@ import { callbackToken, isGermanNumber, publicBaseUrl, requireEnv } from "@/lib/
 import { translator } from "@/lib/proof/translate";
 import { savePendingCall } from "@/lib/proof/pending";
 import { setCallNames } from "@/lib/proof/translate";
+import { isVerifiedCallerId } from "@/lib/twilio";
 
 type Body = {
   to?: string;
@@ -20,6 +21,8 @@ type Body = {
   clearedDetails?: string;
   availableTimes?: string;
   proxyReason?: string;
+  // The user's own verified number. Without it we fall back to TWILIO_CALLER_ID.
+  callerId?: string;
 };
 
 function xmlAttr(value: string): string {
@@ -32,7 +35,7 @@ function xmlAttr(value: string): string {
 
 // Capitalised words and multi-word names (e.g. "Akber Ahmed", "Prinz-Eugen-Straße") from the call details.
 function properNouns(texts: string[]): string[] {
-  const skip = new Set(["Name", "Adresse", "Handynummer", "E-Mail", "Mieter", "Mieterin", "Patient", "Patientin", "Bestellnummer", "Berlin", "Hinterhaus", "Etage", "Ihnen", "Sie", "Ihre", "Ihr", "Der", "Die", "Das"]);
+  const skip = new Set(["Tenant", "Customer", "Patient", "Address", "Email", "Mobile", "Phone", "Report", "Weekday", "Weekdays", "Name", "Adresse", "Handynummer", "E-Mail", "Mieter", "Mieterin", "Patient", "Patientin", "Bestellnummer", "Berlin", "Hinterhaus", "Etage", "Ihnen", "Sie", "Ihre", "Ihr", "Der", "Die", "Das"]);
   const found = new Set<string>();
   for (const t of texts) {
     for (const w of (t ?? "").match(/[A-ZÄÖÜ][\wäöüßÄÖÜ-]{2,}/g) ?? []) {
@@ -64,7 +67,19 @@ export async function POST(request: Request) {
       );
     }
 
-    const from = process.env.TWILIO_CALLER_ID!;
+    // Call from the user's own number, but only if Twilio confirms it's verified on our account.
+    // Nobody can make Doch call from a number they haven't proven is theirs.
+    let from = process.env.TWILIO_CALLER_ID!;
+    const callerId = (body.callerId ?? "").replace(/[^\d+]/g, "");
+    if (callerId) {
+      if (!(await isVerifiedCallerId(callerId))) {
+        return Response.json(
+          { error: "Your number isn't verified yet. Go to Profile, tap Re-verify, and answer the call." },
+          { status: 400 },
+        );
+      }
+      from = callerId;
+    }
     const dynamicVariables = {
       user_name: body.userName || "Akber Ahmed",
       business_name: body.businessName || "der Hausverwaltung Muster",
