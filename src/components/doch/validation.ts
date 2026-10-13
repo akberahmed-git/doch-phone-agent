@@ -1,7 +1,7 @@
 // Field rules for the Doch forms: phone numbers, email, the call plan.
 // Every function returns an error message, or null when the value is fine.
 
-import type { Plan } from "./types";
+import type { Address, Plan } from "./types";
 
 export type Country = { iso: string; name: string; dial: string };
 
@@ -143,9 +143,28 @@ export function proxyLabelFor(plan: Plan) {
   return PROXY_OPTIONS.find((o) => o.value === plan.proxyChoice)?.label ?? "Don't give a reason";
 }
 
-// The plan only says "email" when the user allowed it; Doch also needs the address itself.
-export function factsWithContact(facts: string, email: string) {
-  const f = facts.trim();
-  if (!email.trim() || !/e-?mail/i.test(f) || f.includes("@")) return f;
-  return `${f}; email address: ${email.trim()}`;
+export function formatAddress(a: Address) {
+  const line = [a.street, a.part, a.floor].filter(Boolean).join(", ");
+  const town = [a.postcode, a.city].filter(Boolean).join(" ");
+  return [line, town].filter(Boolean).join(", ");
+}
+
+// How the number is said on the phone: German numbers with the leading 0 ("0176 64445332"),
+// others with their country code.
+export function spokenPhone(value: string) {
+  const { country, digits } = parsePhone(value);
+  if (!digits) return "";
+  return country.iso === "DE" ? `0${digits.slice(0, 3)} ${digits.slice(3)}` : `+${country.dial} ${digits}`;
+}
+
+// The plan says which details may be shared ("name, email, address"); Doch also needs the
+// values themselves, from the profile. The phone number is always shared: it's the caller ID.
+export function factsWithProfile(facts: string, profile: { email: string; mobile: string; verified: boolean; address: Address }) {
+  const parts = [facts.trim()];
+  const phone = spokenPhone(profile.mobile);
+  if (phone) parts.push(profile.verified ? `phone number (the number this call comes from): ${phone}` : `phone number: ${phone}`);
+  if (profile.email.trim() && /e-?mail/i.test(facts) && !facts.includes("@")) parts.push(`email address: ${profile.email.trim()}`);
+  const address = formatAddress(profile.address);
+  if (address && /address|adresse|anschrift/i.test(facts) && !/\d{5}/.test(facts)) parts.push(`address: ${address}`);
+  return parts.filter(Boolean).join("; ");
 }

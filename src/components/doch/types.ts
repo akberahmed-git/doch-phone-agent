@@ -18,7 +18,8 @@ export type Plan = {
   ifNotPossible: "check" | "earliest"; // if the business can't do the user's times
 };
 
-export type Profile = { fullName: string; email: string; mobile: string; verified: boolean };
+export type Address = { street: string; part: string; floor: string; postcode: string; city: string };
+export type Profile = { fullName: string; email: string; mobile: string; verified: boolean; address: Address };
 
 export type LineItem = {
   kind: "line";

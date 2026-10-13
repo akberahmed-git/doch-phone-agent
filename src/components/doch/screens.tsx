@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChoiceField, PhoneField, SelectField, TextField, useValidation } from "./fields";
 import { Transcript } from "./LiveCall";
 import { VerifyStep, useVerification } from "./VerifyStep";
-import { PROXY_OPTIONS, emailError, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, requiredError } from "./validation";
+import { PROXY_OPTIONS, emailError, formatAddress, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, requiredError } from "./validation";
 import type { FinishedCall, Plan, Profile, QuestionItem, SampleReportKind } from "./types";
 import { BackButton, Icon, PageTitle, PrimaryButton, SheetFrame, Shell, StatusBar, StatusPill, formatTime, type MainScreen } from "./ui";
 
@@ -20,11 +20,11 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
   const verify = useVerification(mobile);
   const [fullName, setFullName] = useState(profile.fullName);
   const [email, setEmail] = useState(profile.email);
-  const [street, setStreet] = useState("Beispielstraße 12");
-  const [part, setPart] = useState("");
-  const [floor, setFloor] = useState("");
-  const [postcode, setPostcode] = useState("13347");
-  const [city, setCity] = useState("Berlin");
+  const [street, setStreet] = useState(profile.address.street);
+  const [part, setPart] = useState(profile.address.part);
+  const [floor, setFloor] = useState(profile.address.floor);
+  const [postcode, setPostcode] = useState(profile.address.postcode);
+  const [city, setCity] = useState(profile.address.city);
   const container = useRef<HTMLElement>(null);
 
   const step1 = useValidation({ mobile: phoneError(mobile, "own") }, { mobile: !parsePhone(mobile).digits });
@@ -98,7 +98,13 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
               <TextField label="City (optional)" value={city} onChange={setCity} />
             </div>
             <p className="supporting">Doch only shares what you allow in each call. Your number and email are needed so businesses can reach you.</p>
-            <PrimaryButton onClick={() => step3.submit(container.current, () => onDone({ fullName: fullName.trim(), email: email.trim(), mobile, verified: true }))}>Done</PrimaryButton>
+            <PrimaryButton onClick={() => step3.submit(container.current, () => onDone({
+                    fullName: fullName.trim(),
+                    email: email.trim(),
+                    mobile,
+                    verified: true,
+                    address: { street: street.trim(), part: part.trim(), floor: floor.trim(), postcode, city: city.trim() },
+                  }))}>Done</PrimaryButton>
           </div>
         )}
       </main>
@@ -895,7 +901,7 @@ export function ProfileScreen({
         <PageTitle>About you</PageTitle>
         <div className="list-section profile-list">
           <ProfileRow label="Full name" value={profile.fullName} note="all calls" />
-          <ProfileRow label="Address" value="Beispielstraße 12, Hinterhaus, 2. OG, 13347 Berlin" note="repairs" />
+          <ProfileRow label="Address" value={formatAddress(profile.address) || "not saved"} note="shared only when you allow it" />
           <button className="profile-row mobile-row" type="button" onClick={restartSetup}>
             <strong>Mobile</strong>
             <span>

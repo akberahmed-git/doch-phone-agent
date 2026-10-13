@@ -5,8 +5,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CaptionEvent } from "@/lib/proof/captions";
-import { factsWithContact, proxyReasonFor } from "./validation";
-import type { EndReason, LineItem, LiveCallState, Plan, TimelineItem } from "./types";
+import { factsWithProfile, proxyReasonFor } from "./validation";
+import type { Address, EndReason, LineItem, LiveCallState, Plan, TimelineItem } from "./types";
 
 const initialState: LiveCallState = {
   phase: "idle",
@@ -129,7 +129,7 @@ export function useLiveCall() {
   }, []);
 
   const start = useCallback(
-    async (plan: Plan, userName: string, callerId?: string, email = "") => {
+    async (plan: Plan, userName: string, callerId: string | undefined, profile: { email: string; mobile: string; verified: boolean; address: Address }) => {
       stopListening();
       setState({ ...initialState, phase: "starting", plan, startedAt: Date.now() });
       try {
@@ -142,7 +142,7 @@ export function useLiveCall() {
             businessName: plan.germanName || plan.contactName,
             relationship: plan.connection,
             callGoal: plan.goal,
-            clearedDetails: factsWithContact(plan.facts, email),
+            clearedDetails: factsWithProfile(plan.facts, profile),
             availableTimes:
               plan.ifNotPossible === "earliest" && plan.times
                 ? `${plan.times}. If they can't do these times, the earliest slot they offer is fine (Monday to Friday, 8:00 to 18:00).`
