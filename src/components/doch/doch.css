@@ -392,3 +392,4 @@
 /* Call summary */
 .writing-row { display: flex; align-items: center; gap: 8px; }
 .inline-link { padding: 6px 0 0; font-size: 14px; }
+.simple-rows .shared-item { color: var(--ink); }

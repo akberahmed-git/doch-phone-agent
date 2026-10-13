@@ -605,7 +605,7 @@ export function CallReport({ call, done, again, retrySummary }: { call: Finished
               <div className="list-section report-group simple-rows">
                 {summary.shared.map((item, i) => (
                   <p key={i}>
-                    <span>{item}</span>
+                    <span className="shared-item">{item}</span>
                   </p>
                 ))}
                 <p>
