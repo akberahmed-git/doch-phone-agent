@@ -166,6 +166,13 @@ export function Calls({
   openSample: (kind: SampleReportKind) => void;
 }) {
   const populated = showSamples || calls.length > 0;
+  // Appointments Doch booked that haven't happened yet, soonest first.
+  const [now] = useState(() => Date.now());
+  const upcoming = calls
+    .filter((c) => c.summary?.appointment)
+    .map((c) => ({ call: c, a: c.summary!.appointment!, at: new Date(`${c.summary!.appointment!.date}T${c.summary!.appointment!.time || "23:59"}:00`).getTime() }))
+    .filter((u) => !Number.isNaN(u.at) && u.at > now)
+    .sort((x, y) => x.at - y.at);
   return (
     <Shell current="calls" navigate={navigate}>
       <main className="screen-scroll">
@@ -180,6 +187,25 @@ export function Calls({
             {live.needsYou ? <StatusPill>Needs you</StatusPill> : <span />}
             <Icon name="chevron" />
           </button>
+        )}
+        {upcoming.length > 0 && (
+          <>
+            <p className="section-label">UPCOMING</p>
+            <section className="list-section call-list upcoming-list">
+              {upcoming.map(({ call, a }) => (
+                <button type="button" onClick={() => openCall(call.id)} key={call.id}>
+                  <span className="row-copy">
+                    <strong>{appointmentLabel(a)}</strong>
+                    <small>
+                      {a.what || "Appointment"} · {call.plan.contactName}
+                    </small>
+                  </span>
+                  <Icon name="chevron" />
+                </button>
+              ))}
+            </section>
+            <p className="section-label">RECENT CALLS</p>
+          </>
         )}
         {!populated && !live ? (
           <div className="calls-empty">
