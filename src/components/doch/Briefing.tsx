@@ -17,6 +17,7 @@ type FieldRequest = { label: string; kind: "number" | "text"; resolve: (result: 
 const LINK_MAX_AGE_MS = 5 * 60_000; // ElevenLabs links and tokens are short-lived
 const LINK_TIMEOUT_MS = 45_000;
 const QUICK_FALLBACK_MS = 3_000; // after this, connect straight to the agent
+const SILENT_START_MS = 10_000; // Doch EN should have greeted you by now
 const CONNECT_TIMEOUT_MS = 30_000;
 
 // Doch never shares these by voice, so it never collects them on screen either.
@@ -60,6 +61,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
   const linkRef = useRef<{ link: Link; at: number } | null>(null);
   const connectTimer = useRef<number | null>(null);
   const [slow, setSlow] = useState(false);
+  const messageCount = useRef(0);
 
   async function fetchLink(): Promise<Link> {
     // The server's link is best (works even once the agent is private), but if it hasn't
@@ -120,6 +122,12 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
     onConnect: ({ conversationId: id }) => {
       conversationId.current = id;
       if (connectTimer.current) window.clearTimeout(connectTimer.current);
+      // Doch EN greets you straight away. If it stays silent, ElevenLabs is stuck.
+      window.setTimeout(() => {
+        if (messageCount.current > 0 || conversationId.current !== id) return;
+        userEnded.current = false;
+        conversation.endSession();
+      }, SILENT_START_MS);
       setPhase("live");
     },
     onMessage: ({ message, role }) => {
@@ -129,6 +137,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
         .replace(/\s*\u2014\s*/g, ", ")
         .trim();
       if (!text) return;
+      messageCount.current += 1;
       setBubbles((list) => [...list, { role: role === "user" ? "you" : "doch", text }]);
     },
     onDisconnect: (details) => {
@@ -137,7 +146,14 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
         setPhase("error");
         return;
       }
-      // Doch EN hung up after "Shall I make the call?", or the user tapped Review the plan.
+      // Nothing was said: ElevenLabs connected but never got going (seen during their outage).
+      // There's no briefing to write up, so say what happened instead.
+      if (messageCount.current === 0) {
+        setError(userEnded.current ? "" : "Doch connected but couldn't start talking. ElevenLabs may be having problems. Try again in a few minutes.");
+        setPhase(userEnded.current ? "idle" : "error");
+        return;
+      }
+      // Doch EN hung up after "Shall I make the call?", or the user tapped End briefing.
       if (conversationId.current) void collect(conversationId.current);
     },
     onError: (message) => {
@@ -167,6 +183,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
     }
     setError("");
     setBubbles([]);
+    messageCount.current = 0;
     setTyped([]);
     typedRef.current = [];
     setField(null);
