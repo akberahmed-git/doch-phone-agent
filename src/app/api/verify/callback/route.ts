@@ -13,11 +13,11 @@ export async function POST(request: Request) {
   const result = String(form.get("VerificationStatus") ?? "");
   const callStatus = String(form.get("CallStatus") ?? "");
   if (result === "success") {
-    setState(phone, { status: "verified" });
+    await setState(phone, { status: "verified" });
   } else {
     // If we know the call never connected, they missed it. Otherwise the code wasn't confirmed.
     const missed = ["no-answer", "busy", "failed", "canceled"].includes(callStatus);
-    setState(phone, { status: "failed", reason: missed ? "missed" : "not-confirmed" });
+    await setState(phone, { status: "failed", reason: missed ? "missed" : "not-confirmed" });
   }
   return new Response(null, { status: 204 });
 }

@@ -119,13 +119,38 @@ function reduce(s: LiveCallState, e: CaptionEvent): LiveCallState {
   }
 }
 
+// How often the screen asks for new captions. About a second feels live.
+const POLL_MS = 800;
+
 export function useLiveCall() {
   const [state, setState] = useState<LiveCallState>(initialState);
-  const source = useRef<EventSource | null>(null);
+  // Bumped on every new call, so an old call's polling loop knows to stop.
+  const generation = useRef(0);
 
   const stopListening = useCallback(() => {
-    source.current?.close();
-    source.current = null;
+    generation.current += 1;
+  }, []);
+
+  // Asks the server for this call's new events until the call is cleared or replaced.
+  const listen = useCallback((callId: string) => {
+    const mine = ++generation.current;
+    let after = 0;
+    const tick = async () => {
+      if (generation.current !== mine) return;
+      try {
+        const res = await fetch(`/api/proof/events?call=${callId}&after=${after}`, { cache: "no-store" });
+        const data = (await res.json().catch(() => ({}))) as { events?: Array<{ id: number; event: CaptionEvent }> };
+        if (generation.current !== mine) return;
+        for (const { id, event } of data.events ?? []) {
+          after = Math.max(after, id);
+          setState((s) => reduce(s, event));
+        }
+      } catch {
+        // A missed poll is fine: the next one catches up.
+      }
+      window.setTimeout(tick, POLL_MS);
+    };
+    void tick();
   }, []);
 
   const start = useCallback(
@@ -151,29 +176,19 @@ export function useLiveCall() {
             callerId,
           }),
         });
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        const data = (await res.json().catch(() => ({}))) as { error?: string; callId?: string };
         if (!res.ok) {
           setState((s) => ({ ...s, phase: "ended", endReason: "error", durationSec: 0, error: data.error ?? "Couldn't start the call." }));
           return;
         }
         setState((s) => (s.phase === "starting" ? { ...s, phase: "dialling" } : s));
-        // The server cleared the old call's events, so the replay only holds this call.
-        const es = new EventSource("/api/proof/stream");
-        es.onmessage = (msg) => {
-          try {
-            const event = JSON.parse(msg.data) as CaptionEvent;
-            setState((s) => reduce(s, event));
-          } catch {
-            // ignore pings and anything that isn't JSON
-          }
-        };
-        source.current = es;
+        if (data.callId) listen(data.callId);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         setState((s) => ({ ...s, phase: "ended", endReason: "error", durationSec: 0, error: message }));
       }
     },
-    [stopListening],
+    [stopListening, listen],
   );
 
   // The user answered (or the countdown ran out) on this device.

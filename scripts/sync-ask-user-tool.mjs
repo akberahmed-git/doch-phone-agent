@@ -1,6 +1,6 @@
 // Creates (or updates) Doch DE's "ask_user" webhook tool in ElevenLabs.
 // Run from the project folder:  node scripts/sync-ask-user-tool.mjs
-// Reads .env.local. Run it again whenever PUBLIC_BASE_URL changes (new ngrok address).
+// Reads .env.local. Run it again whenever PUBLIC_BASE_URL changes (new ngrok address, or the Vercel address).
 // The first run prints a tool ID: add it to .env.local as ELEVENLABS_TOOL_ID_ASK_USER.
 
 import { readFileSync } from "node:fs";
@@ -34,6 +34,13 @@ const tool_config = {
   api_schema: {
     url: `${base}/api/proof/ask?token=${encodeURIComponent(token)}`,
     method: "POST",
+    // Filled in by ElevenLabs from the call's dynamic variables, so we know whose screen to ask.
+    query_params_schema: {
+      properties: {
+        call_id: { type: "string", description: "The ID of this call.", dynamic_variable: "call_id" },
+      },
+      required: ["call_id"],
+    },
     request_body_schema: {
       type: "object",
       description: "The question for the user.",

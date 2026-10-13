@@ -8,7 +8,7 @@ Solo portfolio project by Akber. Hard stop Sun 1 Nov 2026. Keep scope tight.
 
 ## Stack
 - Next.js (App Router, TypeScript), deployed on Vercel
-- Supabase: database and Realtime (pushes live captions to the browser)
+- Supabase: database for calls, live captions, Needs you questions and verification. The browser polls `/api/proof/events` for its own call about once a second (no public table access, RLS on with no policies)
 - Twilio: places the calls. Caller ID is the user's own verified mobile, never a bought number
 - ElevenLabs Agents: two agents, both on Claude Sonnet 5
   - Doch EN: English briefing in the browser
@@ -19,7 +19,7 @@ Solo portfolio project by Akber. Hard stop Sun 1 Nov 2026. Keep scope tight.
 1. User briefs Doch EN. Its Data Collection fields arrive in the post-call webhook as `analysis.data_collection_results`.
 2. Those become the plan card and Doch DE's dynamic variables: `user_name`, `business_name`, `call_goal`, `cleared_details`, `available_times`, `proxy_reason`.
 3. Our server places the call through the Twilio API using ElevenLabs "register call", with our own TwiML wrapping it (transcription first, then connect to Doch DE).
-4. Twilio posts each utterance to our callback. We translate it and push German plus English to the live call screen.
+4. Twilio posts each utterance to our callback (with the call's ID in the URL). We translate it, save German plus English to Supabase, and the live call screen picks it up.
 5. Take-over is our own Twilio redirect to the user's phone.
 
 ## Rules

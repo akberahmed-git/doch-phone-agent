@@ -6,14 +6,8 @@ const SYSTEM =
   "You translate one line from a German phone call into natural, plain English. " +
   "Reply with the English only. No quotes, no notes. Keep names, numbers and dates exactly as said.";
 
-// Names in the current call, spelled correctly. The live transcript may get them wrong.
-const g = globalThis as unknown as { __dochCallNames?: string[] };
-export function setCallNames(names: string[]) {
-  g.__dochCallNames = names;
-}
-
-function systemPrompt(): string {
-  const names = g.__dochCallNames ?? [];
+// Names in the call, spelled correctly. The live transcript may get them wrong.
+function systemPrompt(names: string[]): string {
   if (names.length === 0) return SYSTEM;
   return (
     SYSTEM +
@@ -29,14 +23,14 @@ export function translator(): "claude" | "deepl" | "none" {
   return "none";
 }
 
-export async function toEnglish(german: string): Promise<string | undefined> {
+export async function toEnglish(german: string, names: string[] = []): Promise<string | undefined> {
   const which = translator();
-  if (which === "claude") return viaClaude(german);
+  if (which === "claude") return viaClaude(german, names);
   if (which === "deepl") return viaDeepL(german);
   return undefined;
 }
 
-async function viaClaude(german: string): Promise<string> {
+async function viaClaude(german: string, names: string[]): Promise<string> {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -47,7 +41,7 @@ async function viaClaude(german: string): Promise<string> {
     body: JSON.stringify({
       model: process.env.ANTHROPIC_TRANSLATE_MODEL || "claude-haiku-5-5",
       max_tokens: 300,
-      system: systemPrompt(),
+      system: systemPrompt(names),
       messages: [{ role: "user", content: german }],
     }),
   });

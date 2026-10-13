@@ -2,11 +2,16 @@
 // We show the question on the page and hold the request until the user answers (or 25 s pass).
 // The JSON we return goes back to the model, which passes the answer on in German.
 
-import { publish } from "@/lib/proof/captions";
+import { latestConnectedCall } from "@/lib/proof/calls";
+import { publishSafe } from "@/lib/proof/captions";
 import { callbackToken } from "@/lib/proof/config";
 import { askUser } from "@/lib/proof/questions";
 
+// The webhook can run for up to 25 s while the user answers.
+export const maxDuration = 60;
+
 type Body = {
+  call_id?: string;
   question_en?: string;
   question_de?: string;
   options?: string[] | string;
@@ -19,6 +24,12 @@ export async function POST(request: Request) {
   }
 
   const body = (await request.json().catch(() => ({}))) as Body;
+  // ElevenLabs sends the call ID we gave it when the call started (dynamic variable call_id).
+  const given = (url.searchParams.get("call_id") ?? body.call_id ?? "").trim();
+  const callId = /^[0-9a-f-]{36}$/i.test(given) ? given : await latestConnectedCall();
+  if (!callId) {
+    return Response.json({ status: "no_answer", instruction: "The user can't be reached right now. Say the user will get back to them." });
+  }
   const questionEn = (body.question_en ?? "").trim() || "Doch needs your answer.";
   const questionDe = (body.question_de ?? "").trim();
   const rawOptions = Array.isArray(body.options)
@@ -26,17 +37,22 @@ export async function POST(request: Request) {
     : String(body.options ?? "").split(/\s*[|;\n]\s*/);
   const options = rawOptions.map((o) => String(o).trim()).filter(Boolean).slice(0, 3);
 
-  publish({ type: "status", status: `Needs you: "${questionEn}"`, at: new Date().toISOString() });
-  const answer = await askUser(questionEn, questionDe, options);
+  await publishSafe(callId, { type: "status", status: `Needs you: "${questionEn}"`, at: new Date().toISOString() });
+  let answer: string | null = null;
+  try {
+    answer = await askUser(callId, questionEn, questionDe, options);
+  } catch (err) {
+    console.error("[proof/ask]", err instanceof Error ? err.message : err);
+  }
 
   if (answer === null) {
-    publish({ type: "status", status: "No answer from the user in time", at: new Date().toISOString() });
+    await publishSafe(callId, { type: "status", status: "No answer from the user in time", at: new Date().toISOString() });
     return Response.json({
       status: "no_answer",
       instruction: "The user did not answer in time. Say the user will clarify it and get back to them.",
     });
   }
-  publish({ type: "status", status: `User answered: "${answer}"`, at: new Date().toISOString() });
+  await publishSafe(callId, { type: "status", status: `User answered: "${answer}"`, at: new Date().toISOString() });
   return Response.json({
     status: "answered",
     answer,

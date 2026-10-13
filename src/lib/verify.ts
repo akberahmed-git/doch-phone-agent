@@ -1,47 +1,54 @@
 // Verifying the user's own number, so Doch can call from it.
 // Twilio calls the number (in English) and the user types the code shown in the app.
-// Twilio then tells /api/verify/callback whether it worked.
-// In memory, on globalThis so it survives hot reloads. Moves to Supabase with the rest.
+// Twilio then tells /api/verify/callback whether it worked. State lives in Supabase.
+
+import { check, db } from "@/lib/db";
 
 export type VerifyState =
   | { status: "calling"; code: string; startedAt: number }
   | { status: "verified" }
   | { status: "failed"; reason: "missed" | "not-confirmed" | "timeout" };
 
-type Store = {
-  states: Map<string, VerifyState>;
-  attempts: Map<string, number[]>; // start times per number, for the rate limit
-};
-
-const g = globalThis as unknown as { __dochVerify?: Store };
-function store(): Store {
-  if (!g.__dochVerify) g.__dochVerify = { states: new Map(), attempts: new Map() };
-  return g.__dochVerify;
-}
-
 // Twilio's call plus a bit of slack. After this we stop waiting.
 const TIMEOUT_MS = 2 * 60_000;
 const MAX_ATTEMPTS_PER_HOUR = 3;
 
-export function getState(phone: string): VerifyState | null {
-  const state = store().states.get(phone) ?? null;
-  if (state?.status === "calling" && Date.now() - state.startedAt > TIMEOUT_MS) {
-    const timedOut: VerifyState = { status: "failed", reason: "timeout" };
-    store().states.set(phone, timedOut);
-    return timedOut;
+type Row = { status: string; code: string | null; reason: string | null; started_at: string };
+
+export async function getState(phone: string): Promise<VerifyState | null> {
+  const row = check(await db().from("verifications").select("*").eq("phone", phone).maybeSingle(), "read verification") as Row | null;
+  if (!row) return null;
+  if (row.status === "verified") return { status: "verified" };
+  if (row.status === "failed") return { status: "failed", reason: (row.reason as "missed" | "not-confirmed" | "timeout") ?? "not-confirmed" };
+  const startedAt = new Date(row.started_at).getTime();
+  if (Date.now() - startedAt > TIMEOUT_MS) {
+    await setState(phone, { status: "failed", reason: "timeout" });
+    return { status: "failed", reason: "timeout" };
   }
-  return state;
+  return { status: "calling", code: row.code ?? "", startedAt };
 }
 
-export function setState(phone: string, state: VerifyState) {
-  store().states.set(phone, state);
+export async function setState(phone: string, state: VerifyState) {
+  const row = {
+    phone,
+    status: state.status,
+    code: state.status === "calling" ? state.code : null,
+    reason: state.status === "failed" ? state.reason : null,
+    started_at: new Date(state.status === "calling" ? state.startedAt : Date.now()).toISOString(),
+  };
+  check(await db().from("verifications").upsert(row), "save verification");
 }
 
 // Stops anyone using the demo to ring a number over and over.
-export function allowAttempt(phone: string): boolean {
-  const hourAgo = Date.now() - 60 * 60_000;
-  const recent = (store().attempts.get(phone) ?? []).filter((t) => t > hourAgo);
-  if (recent.length >= MAX_ATTEMPTS_PER_HOUR) return false;
-  store().attempts.set(phone, [...recent, Date.now()]);
+export async function allowAttempt(phone: string): Promise<boolean> {
+  const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
+  const { count, error } = await db()
+    .from("verification_attempts")
+    .select("id", { count: "exact", head: true })
+    .eq("phone", phone)
+    .gt("at", hourAgo);
+  if (error) throw new Error(`Supabase (count attempts): ${error.message}`);
+  if ((count ?? 0) >= MAX_ATTEMPTS_PER_HOUR) return false;
+  check(await db().from("verification_attempts").insert({ phone }), "save attempt");
   return true;
 }

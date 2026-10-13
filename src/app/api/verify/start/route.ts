@@ -14,17 +14,17 @@ export async function POST(request: Request) {
     }
 
     if (await isVerifiedCallerId(number)) {
-      setState(number, { status: "verified" });
+      await setState(number, { status: "verified" });
       return Response.json({ status: "verified", already: true });
     }
 
     // A call for this number is still going: show the same code again instead of calling twice.
-    const current = getState(number);
+    const current = await getState(number);
     if (current?.status === "calling") {
       return Response.json({ status: "calling", code: current.code });
     }
 
-    if (!allowAttempt(number)) {
+    if (!(await allowAttempt(number))) {
       return Response.json({ error: "We've called this number a few times already. Try again in an hour." }, { status: 429 });
     }
 
@@ -37,13 +37,13 @@ export async function POST(request: Request) {
       console.error("[verify/start] Twilio said", data.code, data.message);
       // 21450: Twilio says it's already verified (it can lag behind the list).
       if (data.code === 21450) {
-        setState(number, { status: "verified" });
+        await setState(number, { status: "verified" });
         return Response.json({ status: "verified", already: true });
       }
       return Response.json({ error: "We couldn't start the call. Check the number and try again." }, { status: 502 });
     }
 
-    setState(number, { status: "calling", code: data.validation_code, startedAt: Date.now() });
+    await setState(number, { status: "calling", code: data.validation_code, startedAt: Date.now() });
     return Response.json({ status: "calling", code: data.validation_code });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

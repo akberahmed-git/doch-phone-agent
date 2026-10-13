@@ -1,6 +1,9 @@
-// Proof 1: in-memory caption store for local testing.
-// Lives on globalThis so it survives hot reloads in `next dev`.
-// Replaced by Supabase Realtime once the app runs on Vercel.
+// What the live call screen shows: captions, call status and Needs you questions.
+// Each event belongs to one call and is stored in Supabase, so it works on Vercel
+// (where every request can land on a different server) and with several callers at once.
+// The browser asks /api/call/events for its own call's new events about once a second.
+
+import { check, db } from "@/lib/db";
 
 export type Speaker = "business" | "doch";
 
@@ -21,39 +24,29 @@ export type CaptionEvent =
   // The question was answered (or timed out); the sheet closes.
   | { type: "answered"; id: string; answer: string | null; at: string };
 
-type Listener = (event: CaptionEvent) => void;
+export async function publish(callId: string, event: CaptionEvent) {
+  check(await db().from("call_events").insert({ call_id: callId, event }), "save event");
+}
 
-type Store = {
-  events: CaptionEvent[];
-  listeners: Set<Listener>;
-};
-
-const g = globalThis as unknown as { __dochProofStore?: Store };
-
-function store(): Store {
-  if (!g.__dochProofStore) {
-    g.__dochProofStore = { events: [], listeners: new Set() };
+// A failed publish shouldn't break a Twilio callback: log it and carry on.
+export async function publishSafe(callId: string, event: CaptionEvent) {
+  try {
+    await publish(callId, event);
+  } catch (err) {
+    console.error("[captions]", err instanceof Error ? err.message : err);
   }
-  return g.__dochProofStore;
 }
 
-export function publish(event: CaptionEvent) {
-  const s = store();
-  s.events.push(event);
-  if (s.events.length > 500) s.events.shift();
-  for (const listener of s.listeners) listener(event);
-}
-
-export function history(): CaptionEvent[] {
-  return [...store().events];
-}
-
-export function reset() {
-  store().events = [];
-}
-
-export function subscribe(listener: Listener): () => void {
-  const s = store();
-  s.listeners.add(listener);
-  return () => s.listeners.delete(listener);
+export async function eventsSince(callId: string, afterId: number): Promise<Array<{ id: number; event: CaptionEvent }>> {
+  const rows = check(
+    await db()
+      .from("call_events")
+      .select("id, event")
+      .eq("call_id", callId)
+      .gt("id", afterId)
+      .order("id", { ascending: true })
+      .limit(200),
+    "read events",
+  );
+  return (rows ?? []) as Array<{ id: number; event: CaptionEvent }>;
 }

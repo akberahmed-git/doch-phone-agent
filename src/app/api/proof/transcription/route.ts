@@ -2,7 +2,8 @@
 // Partial lines show German straight away. Final fragments are joined into whole utterances
 // (see lib/proof/utterances.ts), then translated to English.
 
-import { publish } from "@/lib/proof/captions";
+import { getCall } from "@/lib/proof/calls";
+import { publishSafe } from "@/lib/proof/captions";
 import { callbackToken } from "@/lib/proof/config";
 import { addFinal, flushAll } from "@/lib/proof/utterances";
 
@@ -12,17 +13,20 @@ export async function POST(request: Request) {
     return new Response("Forbidden", { status: 403 });
   }
 
+  const call = await getCall(url.searchParams.get("call") ?? "");
+  if (!call) return new Response(null, { status: 204 });
+  const callId = call.id;
   const form = await request.formData();
   const event = String(form.get("TranscriptionEvent") ?? "");
   const at = String(form.get("Timestamp") ?? new Date().toISOString());
 
   if (event === "transcription-started") {
-    publish({ type: "status", status: "Live transcription started", at });
+    await publishSafe(callId, { type: "status", status: "Live transcription started", at });
   } else if (event === "transcription-stopped") {
-    flushAll();
-    publish({ type: "status", status: "Live transcription stopped", at });
+    await flushAll(callId, call.names);
+    await publishSafe(callId, { type: "status", status: "Live transcription stopped", at });
   } else if (event === "transcription-error") {
-    publish({
+    await publishSafe(callId, {
       type: "error",
       message: `Transcription error: ${form.get("TranscriptionError") ?? "unknown"}`,
       at,
@@ -43,10 +47,14 @@ export async function POST(request: Request) {
     }
     if (german) {
       if (final) {
-        addFinal(track, speaker, seq, german, at);
+        try {
+          await addFinal(callId, track, seq, german, at, call.names);
+        } catch (err) {
+          console.error("[transcription]", err instanceof Error ? err.message : err);
+        }
       } else {
         // Partials update one grey line per speaker until the final arrives.
-        publish({ type: "line", id: `${track}-partial`, speaker, german, final: false, at });
+        await publishSafe(callId, { type: "line", id: `${track}-partial`, speaker, german, final: false, at });
       }
     }
   }

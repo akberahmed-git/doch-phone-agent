@@ -1,15 +1,16 @@
 // Proof 1: place a call through Twilio, answered by Doch DE, with live transcription.
 //
-// 1. Twilio places the call from the user's verified number (or TWILIO_CALLER_ID).
+// 1. Twilio places the call from the user's own verified number, after the demo limits are checked.
 // 2. On pickup, <Start><Transcription> sends every line to our callback for captions.
 // 3. <Gather> listens until the business finishes its greeting (or 3 s of silence).
 // 4. /api/proof/connect then registers the call with ElevenLabs and hands it to Doch DE.
 
-import { publish, reset } from "@/lib/proof/captions";
+import { db } from "@/lib/db";
+import { callBlockedReason } from "@/lib/limits";
+import { createCall, setCallSid } from "@/lib/proof/calls";
+import { publishSafe } from "@/lib/proof/captions";
 import { callbackToken, isGermanNumber, publicBaseUrl, requireEnv } from "@/lib/proof/config";
 import { translator } from "@/lib/proof/translate";
-import { savePendingCall } from "@/lib/proof/pending";
-import { setCallNames } from "@/lib/proof/translate";
 import { isVerifiedCallerId } from "@/lib/twilio";
 
 type Body = {
@@ -21,7 +22,7 @@ type Body = {
   clearedDetails?: string;
   availableTimes?: string;
   proxyReason?: string;
-  // The user's own verified number. Without it we fall back to TWILIO_CALLER_ID.
+  // The user's own verified number. Required: Doch never calls from a shared number.
   callerId?: string;
 };
 
@@ -46,6 +47,7 @@ function properNouns(texts: string[]): string[] {
 }
 
 export async function POST(request: Request) {
+  let callId: string | null = null;
   try {
     requireEnv([
       "ELEVENLABS_API_KEY",
@@ -53,8 +55,7 @@ export async function POST(request: Request) {
       "TWILIO_ACCOUNT_SID",
       "TWILIO_API_KEY_SID",
       "TWILIO_API_KEY_SECRET",
-      "TWILIO_CALLER_ID",
-    ]);
+          ]);
     const base = publicBaseUrl();
     const token = callbackToken();
 
@@ -69,17 +70,16 @@ export async function POST(request: Request) {
 
     // Call from the user's own number, but only if Twilio confirms it's verified on our account.
     // Nobody can make Doch call from a number they haven't proven is theirs.
-    let from = process.env.TWILIO_CALLER_ID!;
-    const callerId = (body.callerId ?? "").replace(/[^\d+]/g, "");
-    if (callerId) {
-      if (!(await isVerifiedCallerId(callerId))) {
-        return Response.json(
-          { error: "Your number isn't verified yet. Go to Profile, tap Re-verify, and answer the call." },
-          { status: 400 },
-        );
-      }
-      from = callerId;
+    // Every call goes out from the caller's own number, never a shared one.
+    const from = (body.callerId ?? "").replace(/[^\d+]/g, "");
+    if (!from || !(await isVerifiedCallerId(from))) {
+      return Response.json(
+        { error: "Your number isn't verified yet. Go to Profile, tap your mobile number, and answer the call." },
+        { status: 400 },
+      );
     }
+    const blocked = await callBlockedReason(from);
+    if (blocked) return Response.json({ error: blocked }, { status: 429 });
     const dynamicVariables = {
       user_name: body.userName || "Akber Ahmed",
       business_name: body.businessName || "der Hausverwaltung Muster",
@@ -98,12 +98,13 @@ export async function POST(request: Request) {
       dynamicVariables.relationship,
       dynamicVariables.cleared_details,
     ]);
-    setCallNames(names);
     const hints = [...names, "Hausverwaltung", "Praxis", "Termin", "Rechnung"].join(", ");
 
     // Live transcription for the captions
     // On a call we place, inbound_track is the business, outbound_track is Doch.
-    const transcriptionUrl = `${base}/api/proof/transcription?token=${encodeURIComponent(token)}`;
+    callId = await createCall({ from, to, variables: dynamicVariables, names });
+    const q = `token=${encodeURIComponent(token)}&call=${callId}`;
+    const transcriptionUrl = `${base}/api/proof/transcription?${q}`;
     const transcription =
       `<Start><Transcription` +
       ` name="doch-captions"` +
@@ -121,8 +122,7 @@ export async function POST(request: Request) {
     // <Gather> listens until they stop talking (or 3 s of nothing, like a person saying "Hallo?"),
     // then Twilio asks /api/proof/connect, which hands the call to Doch DE.
     // The AI disclosure stays in the agent's First message field, guaranteed word for word.
-    const key = savePendingCall({ from, to, variables: dynamicVariables });
-    const connectUrl = `${base}/api/proof/connect?token=${encodeURIComponent(token)}&key=${key}`;
+    const connectUrl = `${base}/api/proof/connect?${q}`;
     const twiml =
       `<?xml version="1.0" encoding="UTF-8"?><Response>` +
       transcription +
@@ -141,7 +141,7 @@ export async function POST(request: Request) {
       From: from,
       Twiml: twiml,
       TimeLimit: "420",
-      StatusCallback: `${base}/api/proof/status?token=${encodeURIComponent(token)}`,
+      StatusCallback: `${base}/api/proof/status?${q}`,
     });
     for (const e of ["initiated", "ringing", "answered", "completed"]) {
       form.append("StatusCallbackEvent", e);
@@ -159,18 +159,19 @@ export async function POST(request: Request) {
       throw new Error(`Twilio call failed (${call.status}, code ${callData.code}): ${callData.message}`);
     }
 
-    reset();
-    publish({ type: "status", status: `Calling ${to}…`, at: new Date().toISOString() });
-    publish({
+    if (callData.sid) await setCallSid(callId, callData.sid);
+    await publishSafe(callId, { type: "status", status: `Calling ${to}…`, at: new Date().toISOString() });
+    await publishSafe(callId, {
       type: "status",
       status: `Translation: ${translator() === "none" ? "off (no key set)" : translator()}`,
       at: new Date().toISOString(),
     });
-    return Response.json({ callSid: callData.sid });
+    return Response.json({ callId, callSid: callData.sid });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[proof/call]", message);
-    publish({ type: "error", message, at: new Date().toISOString() });
+    // A call that never started doesn't count towards the limits.
+    if (callId) await db().from("calls").delete().eq("id", callId);
     return Response.json({ error: message }, { status: 500 });
   }
 }
