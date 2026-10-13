@@ -13,6 +13,7 @@ export type Plan = {
   times: string; // times the user accepts
   proxyChoice: "none" | "german" | "busy" | "other"; // why the user isn't calling themselves
   proxyOther: string;
+  ifNotPossible: "check" | "earliest"; // if the business can't do the user's times
 };
 
 export type Profile = { fullName: string; email: string; mobile: string; verified: boolean };

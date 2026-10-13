@@ -223,85 +223,6 @@ export function Calls({
   );
 }
 
-/* ---------- Brief ---------- */
-
-const briefing = [
-  ["Doch", "Hi Akber, I'm Doch. I'll make this call for you. What's going on?"],
-  ["You", "“The light in the courtyard still isn't fixed. It's dangerous at night. I'm free weekday mornings.”"],
-  ["Doch", "Are you already a tenant there?"],
-  ["You", "“Yes, at Beispielstraße 12.”"],
-  ["Doch", "Which light is it, and since when?"],
-  ["You", "“Not sure which one. Since last week.”"],
-  ["Doch", "The call comes from your number, so they'll see it and can call you back."],
-  ["Doch", "If they can't do your times, should I take the earliest they offer, or check with you first?"],
-  ["You", "“Check with me first.”"],
-];
-
-export function Brief({
-  contacts,
-  selected,
-  select,
-  navigate,
-  openPlan,
-  openAdd,
-  firstName,
-}: {
-  contacts: ContactInfo[];
-  selected: string;
-  select: (contact: ContactInfo) => void;
-  navigate: (screen: MainScreen) => void;
-  openPlan: () => void;
-  openAdd: () => void;
-  firstName: string;
-}) {
-  const modes = ["Listening…", "Thinking…", "Doch is speaking"];
-  const [mode, setMode] = useState(0);
-  useEffect(() => {
-    const timer = window.setInterval(() => setMode((value) => (value + 1) % 3), 2200);
-    return () => window.clearInterval(timer);
-  }, []);
-  const lines = briefing.map(([speaker, copy], index) => [speaker, index === 0 ? copy.replace("Akber", firstName) : copy]);
-  return (
-    <Shell current="brief" navigate={navigate}>
-      <main className="screen-scroll brief-scroll">
-        <PageTitle>Who should Doch call?</PageTitle>
-        <div className="chip-scroll">
-          {contacts.map((contact) => (
-            <button className={selected === contact.name ? "selected" : ""} type="button" onClick={() => select(contact)} key={contact.name}>
-              {contact.name}
-            </button>
-          ))}
-          <button type="button" onClick={openAdd}>
-            + Number
-          </button>
-        </div>
-        <p className="supporting lookup">Don&apos;t know who to call? Look them up on Doctolib or Maps first, then add the number.</p>
-        <section className="voice-section">
-          <p className="section-label">TELL DOCH WHAT IT&apos;S ABOUT</p>
-          <button className={`voice-orb orb-mode-${mode}`} type="button" onClick={() => setMode((mode + 1) % 3)} aria-label="Voice conversation">
-            <span />
-            <span />
-            <span />
-          </button>
-          <p className="listening-label">{modes[mode]}</p>
-          <p className="test-note">Sample briefing. The voice briefing gets connected next. For now, set the details on the plan.</p>
-          <div className="brief-chat">
-            {lines.map(([speaker, copy], index) => (
-              <div className={`brief-message ${speaker === "You" ? "you" : ""}`} key={`${speaker}-${index}`}>
-                <small>{speaker}</small>
-                <p>{copy}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      </main>
-      <div className="bottom-action">
-        <PrimaryButton onClick={openPlan}>Review the plan</PrimaryButton>
-      </div>
-    </Shell>
-  );
-}
-
 /* ---------- Plan ---------- */
 
 function ToggleRow({ label, note, locked = false }: { label: string; note?: string; locked?: boolean }) {
@@ -379,7 +300,7 @@ export function PlanSheet({
             </p>
             <p>
               <span>If they can&apos;t do your times</span>
-              <strong>Doch checks with you first</strong>
+              <strong>{plan.ifNotPossible === "earliest" ? "Doch takes the earliest they offer" : "Doch checks with you first"}</strong>
             </p>
             <p>
               <span>If they ask why you&apos;re not calling</span>
@@ -466,6 +387,20 @@ export function EditPlanSheet({ plan, close, save, showErrors }: { plan: Plan; c
           />
           <TextField label="What Doch may share (optional)" value={draft.facts} onChange={set("facts")} multiline placeholder="Name, address: …, email: …" hint="Empty means only your name." />
           <TextField label="Times you can do (optional)" value={draft.times} onChange={set("times")} placeholder="Weekday mornings 8 to 12" hint="Empty means Doch checks any time with you." />
+          <div className="field choice-field" role="radiogroup" aria-label="If they can't do your times">
+            <span className="field-label">If they can&apos;t do your times</span>
+            {(
+              [
+                ["check", "Check with me first"],
+                ["earliest", "Take the earliest they offer"],
+              ] as const
+            ).map(([value, text]) => (
+              <label className="radio-row" key={value}>
+                <input type="radio" name="if-not-possible" checked={draft.ifNotPossible === value} onChange={() => setDraft((d) => ({ ...d, ifNotPossible: value }))} />
+                <span>{text}</span>
+              </label>
+            ))}
+          </div>
           <ChoiceField
             label="If they ask why you're not calling yourself"
             name="proxy"

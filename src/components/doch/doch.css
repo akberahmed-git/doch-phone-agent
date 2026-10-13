@@ -381,3 +381,10 @@
 .verify-footer { margin-top: auto; text-align: center; }
 .setup-error { margin-top: auto; margin-bottom: 10px; }
 .setup-error + .primary-button { margin-top: 0 !important; }
+
+/* Voice briefing */
+.voice-orb.idle > span { animation-play-state: paused; }
+.voice-orb:disabled { cursor: default; }
+.chip-scroll button:disabled { opacity: .5; }
+.brief-error { margin-top: 10px; text-align: center; }
+.brief-hint { margin-top: 14px; text-align: center; }

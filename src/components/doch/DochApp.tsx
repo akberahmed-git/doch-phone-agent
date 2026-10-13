@@ -7,9 +7,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./doch.css";
 import { LiveCall, callSeconds } from "./LiveCall";
+import type { BriefingResult } from "@/lib/briefing";
+import { Brief } from "./Briefing";
 import {
   AddContactSheet,
-  Brief,
   CallReport,
   Calls,
   ContactDetailSheet,
@@ -40,7 +41,23 @@ const defaultPlan: Plan = {
   times: "Weekday mornings 8 to 12, this week or next",
   proxyChoice: "none",
   proxyOther: "",
+  ifNotPossible: "check",
 };
+
+// What Doch EN collected, on top of the contact already picked. Anything it didn't
+// collect stays empty, so the plan shows it as missing instead of keeping old values.
+function planFromBriefing(plan: Plan, f: BriefingResult): Plan {
+  return {
+    ...plan,
+    goal: f.call_goal ?? "",
+    connection: f.connection ?? plan.connection,
+    facts: [f.cleared_details, f.extra_facts].filter(Boolean).join("; "),
+    times: f.available_times ?? "",
+    ifNotPossible: f.if_not_possible?.toLowerCase().includes("earliest") ? "earliest" : "check",
+    proxyChoice: f.proxy_reason ? "other" : "none",
+    proxyOther: f.proxy_reason ?? "",
+  };
+}
 
 // Browser storage is a convenience only: the app works the same without it.
 function load<T>(key: string, fallback: T): T {
@@ -236,6 +253,12 @@ export default function DochApp() {
               openPlan={() => setPlanOpen(true)}
               openAdd={() => setAddOpen(true)}
               firstName={profile.fullName.split(" ")[0] || "there"}
+              fullName={profile.fullName}
+              connection={plan.connection}
+              onBriefed={(fields) => {
+                updatePlan(planFromBriefing(plan, fields));
+                setPlanOpen(true);
+              }}
             />
           )}
           {screen === "live" && call.phase !== "idle" && (

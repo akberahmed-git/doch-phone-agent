@@ -143,7 +143,10 @@ export function useLiveCall() {
             relationship: plan.connection,
             callGoal: plan.goal,
             clearedDetails: plan.facts,
-            availableTimes: plan.times,
+            availableTimes:
+              plan.ifNotPossible === "earliest" && plan.times
+                ? `${plan.times}. If they can't do these times, the earliest slot they offer is fine (Monday to Friday, 8:00 to 18:00).`
+                : plan.times,
             proxyReason: proxyReasonFor(plan),
             callerId,
           }),
