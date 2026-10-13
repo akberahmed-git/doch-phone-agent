@@ -7,7 +7,7 @@ import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useEffect, useRef, useState } from "react";
 import type { BriefingResult } from "@/lib/briefing";
 import type { ContactInfo } from "./screens";
-import { PageTitle, PrimaryButton, Shell, type MainScreen } from "./ui";
+import { PageTitle, Shell, type MainScreen } from "./ui";
 
 type Phase = "idle" | "connecting" | "live" | "writing" | "error";
 type Bubble = { role: "doch" | "you"; text: string };
@@ -318,9 +318,21 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
           </div>
         </section>
       </main>
-      <div className="bottom-action">
-        <PrimaryButton onClick={reviewPlan}>{phase === "live" || phase === "connecting" ? "Done, review the plan" : phase === "writing" ? "Writing up the plan…" : "Review the plan"}</PrimaryButton>
-      </div>
+      {/* Doch EN ends the briefing itself once you say yes. During it, only a quiet way out;
+          before it, a way to skip the briefing and fill in the plan yourself. */}
+      {phase === "live" || phase === "connecting" ? (
+        <div className="brief-exit">
+          <button className="text-link" type="button" onClick={reviewPlan}>
+            End briefing
+          </button>
+        </div>
+      ) : phase !== "writing" ? (
+        <div className="brief-exit">
+          <button className="text-link" type="button" onClick={reviewPlan}>
+            Skip, fill in the plan myself
+          </button>
+        </div>
+      ) : null}
     </Shell>
   );
 }
