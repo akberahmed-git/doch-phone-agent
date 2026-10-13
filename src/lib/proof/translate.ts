@@ -69,3 +69,38 @@ async function viaDeepL(german: string): Promise<string> {
   const data = (await res.json()) as { translations: { text: string }[] };
   return data.translations[0]?.text ?? "";
 }
+
+// Translates a whole transcript in one request (for the report). Lines already in English come
+// back unchanged. Returns an empty list if it fails, so the report shows the original only.
+export async function toEnglishMany(lines: string[], names: string[] = []): Promise<string[]> {
+  if (!process.env.ANTHROPIC_API_KEY || lines.length === 0) return [];
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": process.env.ANTHROPIC_API_KEY,
+        "anthropic-version": "2023-06-01",
+      },
+      signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify({
+        model: process.env.ANTHROPIC_TRANSLATE_MODEL || "claude-haiku-5-5",
+        max_tokens: 4000,
+        system:
+          systemPrompt(names) +
+          " You get a JSON array of lines from one phone call, some German, some English. " +
+          "Reply with only a JSON array of the same length: each line in English, English lines unchanged.",
+        messages: [{ role: "user", content: JSON.stringify(lines) }],
+      }),
+    });
+    if (!res.ok) throw new Error(`Claude said ${res.status}`);
+    const data = (await res.json()) as { content: { type: string; text?: string }[] };
+    const text = data.content.filter((c) => c.type === "text").map((c) => c.text).join("");
+    const parsed = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)) as unknown;
+    if (!Array.isArray(parsed) || parsed.length !== lines.length) throw new Error("wrong number of lines back");
+    return parsed.map(String);
+  } catch (err) {
+    console.error("[translate] transcript:", err instanceof Error ? err.message : err);
+    return [];
+  }
+}

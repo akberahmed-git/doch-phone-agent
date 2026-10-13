@@ -68,6 +68,10 @@ export type FinishedCall = {
   finishedAt: number;
   summaryState?: "pending" | "done" | "failed";
   summary?: CallSummary;
+  // ElevenLabs' own record of the call, more complete than the live captions.
+  record?: RecordLine[];
 };
+
+export type RecordLine = { speaker: "business" | "doch"; text: string; english?: string };
 
 export type SampleReportKind = "done" | "no-answer" | "declined" | "hung-up" | "follow-up";

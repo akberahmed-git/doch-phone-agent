@@ -588,6 +588,8 @@ export function CallReport({ call, done, again, retrySummary }: { call: Finished
   const writing = talked && call.summaryState === "pending";
   const answers = call.timeline.filter((i): i is QuestionItem => i.kind === "question");
   const lines = call.timeline.filter((i) => i.kind === "line" && i.final);
+  // Prefer ElevenLabs' record: it follows the call into English and doesn't drop lines.
+  const record = call.record ?? [];
   const title = summary ? summary.headline : reportTitle[call.endReason];
   const meta = summary
     ? summary.detail || `With ${call.plan.contactName}`
@@ -688,12 +690,22 @@ export function CallReport({ call, done, again, retrySummary }: { call: Finished
           <>
             <p className="section-label">TRANSCRIPT</p>
             <button className={`list-section disclosure-row ${showTranscript ? "open" : ""}`} type="button" onClick={() => setShowTranscript((v) => !v)} aria-expanded={showTranscript}>
-              <span>{showTranscript ? "Hide transcript" : `Show full transcript (${lines.length} lines)`}</span>
+              <span>{showTranscript ? "Hide transcript" : `Show full transcript (${record.length || lines.length} lines)`}</span>
               <Icon name="chevron" />
             </button>
             {showTranscript && (
               <div className="list-section transcript-list">
-                <Transcript state={call} businessLabel={call.plan.contactName} />
+                {record.length > 0 ? (
+                  record.map((l, i) => (
+                    <div className={`caption-line ${l.speaker === "doch" ? "doch" : ""}`} key={i}>
+                      <small>{l.speaker === "doch" ? "Doch" : call.plan.contactName}</small>
+                      <p>{l.english ?? l.text}</p>
+                      {l.english && <p className="german">{l.text}</p>}
+                    </div>
+                  ))
+                ) : (
+                  <Transcript state={call} businessLabel={call.plan.contactName} />
+                )}
               </div>
             )}
             {summary && <p className="footer-copy">Summary written by AI from the call. The transcript is the full record.</p>}

@@ -1,6 +1,7 @@
 // The app sends the finished call's transcript here and gets the written report back.
 
 import { callTranscript } from "@/lib/call-transcript";
+import { toEnglishMany } from "@/lib/proof/translate";
 import { summarise, type SummaryInput } from "@/lib/summary";
 
 export async function POST(request: Request) {
@@ -24,6 +25,8 @@ export async function POST(request: Request) {
         english: l.english ? String(l.english).slice(0, 1000) : undefined,
       }));
   try {
+    // The report's transcript: ElevenLabs' record, with English under each line.
+    const englishPromise = record ? toEnglishMany(record.map((l) => l.text)) : Promise.resolve([]);
     const summary = await summarise({
       userName: String(body.userName ?? "").slice(0, 100),
       business: String(body.business ?? "the business").slice(0, 100),
@@ -34,7 +37,9 @@ export async function POST(request: Request) {
       source: record ? "elevenlabs" : "captions",
       answers: Array.isArray(body.answers) ? body.answers.slice(0, 20) : [],
     });
-    return Response.json({ summary });
+    const english = await englishPromise;
+    const transcript = record?.map((l, i) => ({ speaker: l.speaker, text: l.text, english: english[i] && english[i] !== l.text ? english[i] : undefined }));
+    return Response.json({ summary, transcript });
   } catch (err) {
     console.error("[summary]", err instanceof Error ? err.message : err);
     return Response.json({ error: "Couldn't write the summary." }, { status: 502 });

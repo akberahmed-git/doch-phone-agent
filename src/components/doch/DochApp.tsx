@@ -211,9 +211,9 @@ export default function DochApp() {
               .filter(Boolean),
           }),
         });
-        const data = (await res.json().catch(() => ({}))) as { summary?: FinishedCall["summary"] };
+        const data = (await res.json().catch(() => ({}))) as { summary?: FinishedCall["summary"]; transcript?: FinishedCall["record"] };
         if (!res.ok || !data.summary) throw new Error("no summary");
-        setSummary({ summaryState: "done", summary: data.summary });
+        setSummary({ summaryState: "done", summary: data.summary, ...(data.transcript?.length ? { record: data.transcript } : {}) });
       } catch {
         setSummary({ summaryState: "failed" });
       }
