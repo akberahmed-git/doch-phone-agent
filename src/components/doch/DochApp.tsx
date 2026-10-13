@@ -186,7 +186,8 @@ export default function DochApp() {
       const setSummary = (patch: Partial<FinishedCall>) => setCalls((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)));
       const saved = callsRef.current.find((c) => c.id === id);
       const lines = saved?.timeline.filter((i) => i.kind === "line" && i.final) ?? [];
-      if (!saved || lines.length === 0) {
+      // No captions is fine: the server reads ElevenLabs' transcript first.
+      if (!saved) {
         setSummary({ summaryState: "failed" });
         return;
       }
@@ -201,6 +202,8 @@ export default function DochApp() {
             goal: saved.plan.goal,
             allowedFacts: saved.plan.facts,
             today: new Date().toDateString(),
+            // Lets the server find this call's transcript in ElevenLabs.
+            startedAt: Number(saved.id),
             lines: lines.map((l) => (l.kind === "line" ? { speaker: l.speaker, german: l.german, english: l.english } : null)).filter(Boolean),
             answers: saved.timeline
               .filter((i) => i.kind === "question")

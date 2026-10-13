@@ -1,18 +1,28 @@
 // The app sends the finished call's transcript here and gets the written report back.
 
+import { callTranscript } from "@/lib/call-transcript";
 import { summarise, type SummaryInput } from "@/lib/summary";
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as SummaryInput | null;
-  if (!body || !Array.isArray(body.lines) || body.lines.length === 0) {
+  const body = (await request.json().catch(() => null)) as (SummaryInput & { startedAt?: number }) | null;
+  if (!body) return Response.json({ error: "Nothing to summarise yet." }, { status: 400 });
+
+  // First choice: ElevenLabs' own transcript of the call. If it isn't available in time
+  // (no start time, or ElevenLabs is slow), fall back to our live captions.
+  const record = typeof body.startedAt === "number" ? await callTranscript(body.startedAt) : null;
+  const captions = Array.isArray(body.lines) ? body.lines : [];
+  if (!record && captions.length === 0) {
     return Response.json({ error: "Nothing to summarise yet." }, { status: 400 });
   }
+  console.log(`[summary] using ${record ? `ElevenLabs transcript (${record.length} lines)` : `live captions (${captions.length} lines)`}`);
   // Keep it to a sane size: a 7 minute call is well under this.
-  const lines = body.lines.slice(-200).map((l) => ({
-    speaker: l.speaker === "doch" ? ("doch" as const) : ("business" as const),
-    german: String(l.german ?? "").slice(0, 1000),
-    english: l.english ? String(l.english).slice(0, 1000) : undefined,
-  }));
+  const lines = record
+    ? record.slice(-200).map((l) => ({ speaker: l.speaker, german: l.text.slice(0, 1000) }))
+    : captions.slice(-200).map((l) => ({
+        speaker: l.speaker === "doch" ? ("doch" as const) : ("business" as const),
+        german: String(l.german ?? "").slice(0, 1000),
+        english: l.english ? String(l.english).slice(0, 1000) : undefined,
+      }));
   try {
     const summary = await summarise({
       userName: String(body.userName ?? "").slice(0, 100),
@@ -21,6 +31,7 @@ export async function POST(request: Request) {
       allowedFacts: String(body.allowedFacts ?? "").slice(0, 1000),
       today: String(body.today ?? new Date().toDateString()).slice(0, 40),
       lines,
+      source: record ? "elevenlabs" : "captions",
       answers: Array.isArray(body.answers) ? body.answers.slice(0, 20) : [],
     });
     return Response.json({ summary });

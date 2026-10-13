@@ -19,13 +19,16 @@ export type SummaryInput = {
   allowedFacts: string;
   today: string;
   lines: Array<{ speaker: "business" | "doch"; german: string; english?: string }>;
+  // "elevenlabs": Doch's own record of the call, can switch between German and English.
+  // "captions": our live captions, German only and less reliable.
+  source?: "elevenlabs" | "captions";
   answers: Array<{ question: string; answer: string | null }>;
 };
 
 const SYSTEM = `You write the after-call report for Doch, an AI that made a phone call in German for an English speaker.
 Use only what the transcript shows. Never guess, never fill gaps, never add advice.
-The German lines are the source of truth; the English is a machine translation and can be wrong.
 The transcript comes from speech recognition and may contain misheard words: if something is unclear, leave it out or say it was unclear.
+The call may switch between German and English. Both count equally.
 Write in plain, short English. No em dashes. Dates as "Thu 15 Oct", times as "10:00".
 Refer to the user by their full name or as "you", never by surname alone.`;
 
@@ -63,8 +66,9 @@ const TOOL = {
 
 export async function summarise(input: SummaryInput): Promise<CallSummary> {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is missing.");
+  // With live captions, the German is what was said and the English is our machine translation.
   const transcript = input.lines
-    .map((l) => `${l.speaker === "doch" ? "Doch" : input.business}: ${l.german}${l.english ? `\n  (English: ${l.english})` : ""}`)
+    .map((l) => `${l.speaker === "doch" ? "Doch" : input.business}: ${l.german}${l.english ? `\n  (machine translation: ${l.english})` : ""}`)
     .join("\n");
   const answers = input.answers.map((a) => `${a.question} → ${a.answer ?? "no answer in time"}`).join("\n") || "none";
   const user = `Today is ${input.today}.
@@ -74,7 +78,7 @@ Details Doch was allowed to share: ${input.allowedFacts || "only the name"}
 Questions Doch asked the user during the call:
 ${answers}
 
-Transcript:
+Transcript (${input.source === "elevenlabs" ? "Doch's own record of the call" : "live captions, German only, may miss lines"}):
 ${transcript || "(empty)"}`;
 
   const ask = (model: string) =>
