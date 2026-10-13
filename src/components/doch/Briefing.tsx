@@ -16,6 +16,7 @@ type FieldRequest = { label: string; kind: "number" | "text"; resolve: (result: 
 
 const LINK_MAX_AGE_MS = 5 * 60_000; // ElevenLabs links and tokens are short-lived
 const LINK_TIMEOUT_MS = 45_000;
+const QUICK_FALLBACK_MS = 3_000; // after this, connect straight to the agent
 const CONNECT_TIMEOUT_MS = 30_000;
 
 // Doch never shares these by voice, so it never collects them on screen either.
@@ -61,12 +62,34 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
   const [slow, setSlow] = useState(false);
 
   async function fetchLink(): Promise<Link> {
-    const res = await fetch("/api/briefing/session", { cache: "no-store", signal: AbortSignal.timeout(LINK_TIMEOUT_MS) });
-    const data = (await res.json().catch(() => ({}))) as { signedUrl?: string; conversationToken?: string; agentId?: string; error?: string };
-    if (res.ok && data.signedUrl) return { signedUrl: data.signedUrl };
-    if (res.ok && data.conversationToken) return { conversationToken: data.conversationToken };
-    if (res.ok && data.agentId) return { agentId: data.agentId };
-    throw new Error(data.error ?? "Couldn't connect to Doch.");
+    // The server's link is best (works even once the agent is private), but if it hasn't
+    // arrived after a few seconds, connect straight to the agent instead of waiting.
+    const viaServer = (async (): Promise<Link> => {
+      const res = await fetch("/api/briefing/session", { cache: "no-store", signal: AbortSignal.timeout(LINK_TIMEOUT_MS) });
+      const data = (await res.json().catch(() => ({}))) as { signedUrl?: string; conversationToken?: string; agentId?: string; error?: string };
+      if (res.ok && data.signedUrl) return { signedUrl: data.signedUrl };
+      if (res.ok && data.conversationToken) return { conversationToken: data.conversationToken };
+      if (res.ok && data.agentId) return { agentId: data.agentId };
+      throw new Error(data.error ?? "Couldn't connect to Doch.");
+    })();
+    const direct = new Promise<Link>((resolve, reject) => {
+      window.setTimeout(async () => {
+        try {
+          const res = await fetch("/api/briefing/agent", { cache: "no-store" });
+          const data = (await res.json().catch(() => ({}))) as { agentId?: string; error?: string };
+          if (data.agentId) resolve({ agentId: data.agentId });
+          else reject(new Error(data.error ?? "Couldn't connect to Doch."));
+        } catch (err) {
+          reject(err);
+        }
+      }, QUICK_FALLBACK_MS);
+    });
+    try {
+      return await Promise.any([viaServer, direct]);
+    } catch (err) {
+      const first = err instanceof AggregateError ? err.errors[0] : err;
+      throw first instanceof Error ? first : new Error("Couldn't connect to Doch.");
+    }
   }
   async function prefetch() {
     try {
@@ -288,7 +311,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
               {error}
             </p>
           )}
-          {phase === "connecting" && slow && <p className="supporting brief-hint">ElevenLabs is slow today. This can take up to half a minute.</p>}
+          {phase === "connecting" && slow && <p className="supporting brief-hint">ElevenLabs is slow today. Hang on a few more seconds.</p>}
           {bubbles.length === 0 && phase !== "live" && phase !== "connecting" && (
             <p className="supporting brief-hint">Talk in English, like you would to a friend. Doch asks what it needs, then writes up the plan for you to check.</p>
           )}
