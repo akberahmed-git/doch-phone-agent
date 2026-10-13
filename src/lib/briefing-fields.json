@@ -1,0 +1,9 @@
+{
+  "call_goal": "What the user wants from this call, in one or two plain English sentences, using only what the user said. Example: 'Report that the courtyard light is broken and book a repair.' Empty if unclear.",
+  "connection": "The user's existing connection to the business in a few words, e.g. 'Tenant at Beispielstraße 12', 'Patient', 'Customer since 2023'. Empty if this is the first contact or it wasn't discussed.",
+  "cleared_details": "Every personal detail the user agreed Doch may share, with the values the user gave, comma separated, e.g. 'Name, address: Beispielstraße 12, 13347 Berlin, email'. Never include a detail the user refused. Empty if none.",
+  "extra_facts": "Other facts the user gave for the call, including answers to just-in-case questions, semicolon separated, e.g. 'Broken since last week; reported before on 1 Oct, ticket 123; neighbour has a spare key'. Only what the user said. Empty if none.",
+  "available_times": "The days and times the user can do, Monday to Friday between 8:00 and 18:00 only, in plain English, e.g. 'Weekday mornings 8 to 12, this week or next'. Empty if the call doesn't involve an appointment or the user gave no times.",
+  "if_not_possible": "What the user wants if the business can't do their times: exactly 'check' if Doch should ask the user first, or 'earliest' if Doch may take the earliest slot offered. Empty if not discussed.",
+  "proxy_reason": "Why the user isn't making the call themselves, in one short English sentence, only if the user said it. Empty otherwise."
+}
