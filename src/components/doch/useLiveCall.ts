@@ -1,0 +1,195 @@
+"use client";
+
+// Runs one real call: starts it on our server, then listens to the live event stream
+// (captions, call status, Needs you questions) and keeps it all in one state object.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CaptionEvent } from "@/lib/proof/captions";
+import type { EndReason, LineItem, LiveCallState, Plan, TimelineItem } from "./types";
+
+const initialState: LiveCallState = {
+  phase: "idle",
+  plan: null,
+  startedAt: null,
+  answeredAt: null,
+  durationSec: null,
+  endReason: null,
+  error: null,
+  timeline: [],
+  activeQuestionId: null,
+};
+
+// Status labels come from /api/proof/status. Only these end the call.
+const ENDINGS: Array<[string, EndReason]> = [
+  ["Call ended", "completed"],
+  ["No answer", "no-answer"],
+  ["Line busy", "busy"],
+  ["Call failed", "failed"],
+  ["Call cancelled", "cancelled"],
+];
+
+function upsertLine(timeline: TimelineItem[], e: Extract<CaptionEvent, { type: "line" }>): TimelineItem[] {
+  // A finished sentence replaces the grey "still talking" line of the same speaker.
+  const partialId = e.id.replace(/-[^-]+$/, "-partial");
+  const next = e.final ? timeline.filter((i) => !(i.kind === "line" && i.id === partialId)) : [...timeline];
+  const index = next.findIndex((i) => i.kind === "line" && i.id === e.id);
+  const previous = index >= 0 ? (next[index] as LineItem) : undefined;
+  const line: LineItem = {
+    kind: "line",
+    id: e.id,
+    speaker: e.speaker,
+    german: e.german,
+    english: e.english ?? previous?.english,
+    final: e.final,
+  };
+  if (index >= 0) next[index] = line;
+  else next.push(line);
+  return next;
+}
+
+function closeQuestion(s: LiveCallState, id: string, answer: string | null): LiveCallState {
+  const timeline = s.timeline.map((i) =>
+    i.kind === "question" && i.id === id && i.state === "pending"
+      ? { ...i, state: answer ? ("answered" as const) : ("timeout" as const), answer }
+      : i,
+  );
+  return { ...s, timeline, activeQuestionId: s.activeQuestionId === id ? null : s.activeQuestionId };
+}
+
+function applyStatus(s: LiveCallState, status: string): LiveCallState {
+  if (s.phase === "ended") return s;
+  if (status.startsWith("Calling ") || status === "Dialling") {
+    return s.phase === "starting" ? { ...s, phase: "dialling" } : s;
+  }
+  if (status === "Ringing") return { ...s, phase: "ringing" };
+  if (status === "Answered") return { ...s, phase: "live", answeredAt: Date.now() };
+
+  const match = status.match(/^(Call ended|No answer|Line busy|Call failed|Call cancelled)(?: \((\d+) s\))?$/);
+  if (!match) return s;
+  let reason = ENDINGS.find(([label]) => label === match[1])?.[1] ?? "completed";
+  // Twilio says "completed" for a call that was rejected before anyone picked up.
+  if (reason === "completed" && s.answeredAt === null) reason = "no-answer";
+  const fallback = s.answeredAt ? Math.round((Date.now() - s.answeredAt) / 1000) : 0;
+  return {
+    ...s,
+    phase: "ended",
+    endReason: reason,
+    durationSec: match[2] ? Number(match[2]) : fallback,
+    activeQuestionId: null,
+    timeline: s.timeline
+      .filter((i) => !(i.kind === "line" && !i.final))
+      .map((i) => (i.kind === "question" && i.state === "pending" ? { ...i, state: "timeout" as const, answer: null } : i)),
+  };
+}
+
+function reduce(s: LiveCallState, e: CaptionEvent): LiveCallState {
+  if (s.phase === "idle") return s;
+  switch (e.type) {
+    case "line":
+      return { ...s, timeline: upsertLine(s.timeline, e) };
+    case "question": {
+      if (s.timeline.some((i) => i.kind === "question" && i.id === e.id)) return s;
+      const open = s.phase !== "ended" && new Date(e.expiresAt).getTime() > Date.now();
+      return {
+        ...s,
+        timeline: [
+          ...s.timeline,
+          {
+            kind: "question",
+            id: e.id,
+            questionEn: e.questionEn,
+            questionDe: e.questionDe,
+            options: e.options,
+            expiresAt: e.expiresAt,
+            state: open ? "pending" : "timeout",
+            answer: open ? undefined : null,
+          },
+        ],
+        activeQuestionId: open ? e.id : s.activeQuestionId,
+      };
+    }
+    case "answered":
+      return closeQuestion(s, e.id, e.answer);
+    case "status":
+      return applyStatus(s, e.status);
+    case "error":
+      // Shown on the live screen, but the call carries on (for example a translation hiccup).
+      return { ...s, error: e.message };
+  }
+}
+
+export function useLiveCall() {
+  const [state, setState] = useState<LiveCallState>(initialState);
+  const source = useRef<EventSource | null>(null);
+
+  const stopListening = useCallback(() => {
+    source.current?.close();
+    source.current = null;
+  }, []);
+
+  const start = useCallback(
+    async (plan: Plan, userName: string) => {
+      stopListening();
+      setState({ ...initialState, phase: "starting", plan, startedAt: Date.now() });
+      try {
+        const res = await fetch("/api/proof/call", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            to: plan.phone.replace(/[\s()/-]/g, ""),
+            userName,
+            businessName: plan.germanName || plan.contactName,
+            relationship: plan.connection,
+            callGoal: plan.goal,
+            clearedDetails: plan.facts,
+            availableTimes: plan.times,
+            proxyReason: plan.proxyReason,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) {
+          setState((s) => ({ ...s, phase: "ended", endReason: "error", durationSec: 0, error: data.error ?? "Couldn't start the call." }));
+          return;
+        }
+        setState((s) => (s.phase === "starting" ? { ...s, phase: "dialling" } : s));
+        // The server cleared the old call's events, so the replay only holds this call.
+        const es = new EventSource("/api/proof/stream");
+        es.onmessage = (msg) => {
+          try {
+            const event = JSON.parse(msg.data) as CaptionEvent;
+            setState((s) => reduce(s, event));
+          } catch {
+            // ignore pings and anything that isn't JSON
+          }
+        };
+        source.current = es;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        setState((s) => ({ ...s, phase: "ended", endReason: "error", durationSec: 0, error: message }));
+      }
+    },
+    [stopListening],
+  );
+
+  // The user answered (or the countdown ran out) on this device.
+  const markAnswered = useCallback((id: string, answer: string | null) => {
+    setState((s) => closeQuestion(s, id, answer));
+  }, []);
+
+  const clear = useCallback(() => {
+    stopListening();
+    setState(initialState);
+  }, [stopListening]);
+
+  // Keep listening a little after the call ends: the last sentences and their
+  // translations arrive a few seconds after Twilio says the call is over.
+  useEffect(() => {
+    if (state.phase !== "ended") return;
+    const timer = window.setTimeout(stopListening, 15_000);
+    return () => window.clearTimeout(timer);
+  }, [state.phase, stopListening]);
+
+  useEffect(() => stopListening, [stopListening]);
+
+  return { state, start, markAnswered, clear };
+}
