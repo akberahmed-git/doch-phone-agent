@@ -168,7 +168,8 @@ export function Calls({
   // Appointments Doch booked that haven't happened yet, soonest first.
   const [now] = useState(() => Date.now());
   const upcoming = calls
-    .filter((c) => c.summary?.appointment)
+    // Only confirmed bookings: a time that was only proposed isn't an appointment yet.
+    .filter((c) => c.summary?.appointment && c.summary.outcome === "done")
     .map((c) => ({ call: c, a: c.summary!.appointment!, at: new Date(`${c.summary!.appointment!.date}T${c.summary!.appointment!.time || "23:59"}:00`).getTime() }))
     .filter((u) => !Number.isNaN(u.at) && u.at > now)
     .sort((x, y) => x.at - y.at);
