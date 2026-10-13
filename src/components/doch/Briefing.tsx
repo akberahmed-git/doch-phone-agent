@@ -14,7 +14,7 @@ type Bubble = { role: "doch" | "you"; text: string };
 export type TypedDetail = { label: string; value: string };
 type FieldRequest = { label: string; kind: "number" | "text"; resolve: (result: string) => void };
 
-const LINK_MAX_AGE_MS = 10 * 60_000; // ElevenLabs links expire after about 15 minutes
+const LINK_MAX_AGE_MS = 5 * 60_000; // ElevenLabs links and tokens are short-lived
 const LINK_TIMEOUT_MS = 45_000;
 const CONNECT_TIMEOUT_MS = 30_000;
 
@@ -54,19 +54,22 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
   const typedRef = useRef<TypedDetail[]>([]);
 
   // Getting a link from ElevenLabs can take a while, so ask for one as soon as the screen opens.
-  const linkRef = useRef<{ url: string; at: number } | null>(null);
+  // Either a WebSocket link or, when ElevenLabs is slow to make one, a WebRTC token.
+  type Link = { signedUrl: string } | { conversationToken: string };
+  const linkRef = useRef<{ link: Link; at: number } | null>(null);
   const connectTimer = useRef<number | null>(null);
   const [slow, setSlow] = useState(false);
 
-  async function fetchLink(): Promise<string> {
+  async function fetchLink(): Promise<Link> {
     const res = await fetch("/api/briefing/session", { cache: "no-store", signal: AbortSignal.timeout(LINK_TIMEOUT_MS) });
-    const data = (await res.json().catch(() => ({}))) as { signedUrl?: string; error?: string };
-    if (!res.ok || !data.signedUrl) throw new Error(data.error ?? "Couldn't connect to Doch.");
-    return data.signedUrl;
+    const data = (await res.json().catch(() => ({}))) as { signedUrl?: string; conversationToken?: string; error?: string };
+    if (res.ok && data.signedUrl) return { signedUrl: data.signedUrl };
+    if (res.ok && data.conversationToken) return { conversationToken: data.conversationToken };
+    throw new Error(data.error ?? "Couldn't connect to Doch.");
   }
   async function prefetch() {
     try {
-      linkRef.current = { url: await fetchLink(), at: Date.now() };
+      linkRef.current = { link: await fetchLink(), at: Date.now() };
     } catch {
       linkRef.current = null; // start() will try again
     }
@@ -155,9 +158,9 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
     }
     try {
       // Use the link fetched when the screen opened, if it's still fresh.
-      const ready = linkRef.current && Date.now() - linkRef.current.at < LINK_MAX_AGE_MS ? linkRef.current.url : null;
+      const ready = linkRef.current && Date.now() - linkRef.current.at < LINK_MAX_AGE_MS ? linkRef.current.link : null;
       linkRef.current = null;
-      const signedUrl = ready ?? (await fetchLink());
+      const link = ready ?? (await fetchLink());
       // If ElevenLabs doesn't answer in time, stop waiting and say so.
       connectTimer.current = window.setTimeout(() => {
         if (conversationId.current) return;
@@ -165,9 +168,9 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
         setError("Doch couldn't connect. ElevenLabs may be slow right now. Try again in a minute.");
         setPhase("error");
       }, CONNECT_TIMEOUT_MS);
+      const transport = "signedUrl" in link ? { signedUrl: link.signedUrl, connectionType: "websocket" as const } : { conversationToken: link.conversationToken, connectionType: "webrtc" as const };
       conversation.startSession({
-        signedUrl,
-        connectionType: "websocket",
+        ...transport,
         dynamicVariables: {
           // Different names, so whichever the Doch EN prompt uses is filled.
           user_first_name: firstName,
