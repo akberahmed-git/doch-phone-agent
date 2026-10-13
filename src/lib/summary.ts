@@ -17,6 +17,7 @@ export type SummaryInput = {
   business: string;
   goal: string;
   allowedFacts: string;
+  times?: string;
   today: string;
   lines: Array<{ speaker: "business" | "doch"; german: string; english?: string }>;
   // "elevenlabs": Doch's own record of the call, can switch between German and English.
@@ -30,7 +31,10 @@ Use only what the transcript shows. Never guess, never fill gaps, never add advi
 The transcript comes from speech recognition and may contain misheard words: if something is unclear, leave it out or say it was unclear.
 The call may switch between German and English. Both count equally.
 Write in plain, short English. No em dashes. Dates as "Thu 15 Oct", times as "10:00".
-Refer to the user by their full name or as "you", never by surname alone.`;
+Refer to the user by their full name or as "you", never by surname alone.
+The user can approve things during the call (listed under "Questions Doch asked the user"). An approval there counts as accepted,
+even if it falls outside the times or details in the original plan. Never call something unconfirmed just because it differs from the plan.
+An appointment is confirmed when both sides agreed to it on the call; outcome "done" if the goal was reached that way.`;
 
 const TOOL = {
   name: "report",
@@ -75,6 +79,7 @@ export async function summarise(input: SummaryInput): Promise<CallSummary> {
 Doch called ${input.business} on behalf of ${input.userName}.
 The goal: ${input.goal || "not given"}
 Details Doch was allowed to share: ${input.allowedFacts || "only the name"}
+Times the user said work before the call: ${input.times || "not given"}
 Questions Doch asked the user during the call:
 ${answers}
 

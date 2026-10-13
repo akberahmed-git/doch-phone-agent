@@ -32,6 +32,7 @@ export async function POST(request: Request) {
       business: String(body.business ?? "the business").slice(0, 100),
       goal: String(body.goal ?? "").slice(0, 1000),
       allowedFacts: String(body.allowedFacts ?? "").slice(0, 1000),
+      times: String(body.times ?? "").slice(0, 500),
       today: String(body.today ?? new Date().toDateString()).slice(0, 40),
       lines,
       source: record ? "elevenlabs" : "captions",

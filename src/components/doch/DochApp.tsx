@@ -208,6 +208,7 @@ export default function DochApp() {
             business: saved.plan.contactName,
             goal: saved.plan.goal,
             allowedFacts: saved.plan.facts,
+            times: saved.plan.times,
             today: new Date().toDateString(),
             // Lets the server find this call's transcript in ElevenLabs.
             startedAt: Number(saved.id),
