@@ -4,7 +4,15 @@
 
 const SYSTEM =
   "You translate one line from a German phone call into natural, plain English. " +
-  "Reply with the English only. No quotes, no notes. Keep names, numbers and dates exactly as said.";
+  "Reply with the English only. No quotes, no notes, no explanations, no alternatives, even if a word looks misheard. " +
+  "If a word is unclear, translate your best guess and move on. Keep names, numbers and dates exactly as said.";
+
+// A safety net: if the model still adds a note ("Actually, ... likely means ..."), keep only the first sentence group
+// before it, so captions never show commentary.
+export function cleanTranslation(text: string): string {
+  const note = text.search(/\s(Actually|Note|Possibly|It likely|This likely|Likely|Or:|Alternatively)[,: ]/);
+  return (note > 0 ? text.slice(0, note) : text).replace(/^["“]|["”]$/g, "").trim();
+}
 
 // Names in the call, spelled correctly. The live transcript may get them wrong.
 function systemPrompt(names: string[]): string {
@@ -47,11 +55,12 @@ async function viaClaude(german: string, names: string[]): Promise<string> {
   });
   if (!res.ok) throw new Error(`Claude translation failed (${res.status}): ${await res.text()}`);
   const data = (await res.json()) as { content: { type: string; text?: string }[] };
-  return data.content
-    .filter((c) => c.type === "text")
-    .map((c) => c.text)
-    .join("")
-    .trim();
+  return cleanTranslation(
+    data.content
+      .filter((c) => c.type === "text")
+      .map((c) => c.text)
+      .join(""),
+  );
 }
 
 async function viaDeepL(german: string): Promise<string> {
