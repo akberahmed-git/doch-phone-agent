@@ -4,6 +4,7 @@
 // Rough on purpose. Not part of the real app.
 
 import { useEffect, useRef, useState } from "react";
+import NeedsYouSheet, { type Question } from "./NeedsYouSheet";
 
 type Line = {
   id: string;
@@ -16,7 +17,9 @@ type Line = {
 type Event =
   | ({ type: "line"; at: string } & Line)
   | { type: "status"; status: string; at: string }
-  | { type: "error"; message: string; at: string };
+  | { type: "error"; message: string; at: string }
+  | ({ type: "question"; at: string } & Question)
+  | { type: "answered"; id: string; answer: string | null; at: string };
 
 export default function ProofPage() {
   const [to, setTo] = useState("+49");
@@ -32,6 +35,7 @@ export default function ProofPage() {
   const [lines, setLines] = useState<Line[]>([]);
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [question, setQuestion] = useState<Question | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -54,6 +58,13 @@ export default function ProofPage() {
           else next.push(line);
           return next;
         });
+      } else if (event.type === "question") {
+        // Only show questions that are still open (the stream replays history on reconnect).
+        if (new Date(event.expiresAt).getTime() > Date.now()) {
+          setQuestion({ id: event.id, questionEn: event.questionEn, questionDe: event.questionDe, options: event.options, expiresAt: event.expiresAt });
+        }
+      } else if (event.type === "answered") {
+        setQuestion((q) => (q && q.id === event.id ? null : q));
       } else {
         const text = event.type === "error" ? `⚠ ${event.message}` : event.status;
         const time = new Date(event.at).toLocaleTimeString("de-DE");
@@ -86,7 +97,7 @@ export default function ProofPage() {
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-8 font-sans">
-      <h1 className="text-2xl font-semibold">Proof 1: live captions</h1>
+      <h1 className="text-2xl font-semibold">Proof: live captions and Needs you</h1>
       <p className="mt-1 text-sm text-zinc-500">
         Test page. Starts a real call from your verified number, with Doch DE talking.
       </p>
@@ -195,6 +206,8 @@ export default function ProofPage() {
           <div ref={bottom} />
         </div>
       </section>
+
+      {question && <NeedsYouSheet key={question.id} question={question} onDone={() => setQuestion(null)} />}
 
       <section className="mt-8">
         <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Log</h2>

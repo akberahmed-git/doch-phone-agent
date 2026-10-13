@@ -1,0 +1,76 @@
+// Creates (or updates) Doch DE's "ask_user" webhook tool in ElevenLabs.
+// Run from the project folder:  node scripts/sync-ask-user-tool.mjs
+// Reads .env.local. Run it again whenever PUBLIC_BASE_URL changes (new ngrok address).
+// The first run prints a tool ID: add it to .env.local as ELEVENLABS_TOOL_ID_ASK_USER.
+
+import { readFileSync } from "node:fs";
+
+const env = Object.fromEntries(
+  readFileSync(new URL("../.env.local", import.meta.url), "utf8")
+    .split("\n")
+    .filter((l) => /^[A-Z0-9_]+=/.test(l))
+    .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]),
+);
+
+const key = env.ELEVENLABS_API_KEY;
+const base = (env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
+const token = env.PROOF_CALLBACK_TOKEN;
+if (!key || !base.startsWith("https://") || !token) {
+  console.error("Need ELEVENLABS_API_KEY, PUBLIC_BASE_URL (https) and PROOF_CALLBACK_TOKEN in .env.local.");
+  process.exit(1);
+}
+
+const tool_config = {
+  type: "webhook",
+  name: "ask_user",
+  description:
+    "Ask the user (the person Doch is calling for) a question they can answer on their phone. " +
+    "Use it whenever the business asks for something not in the call details, offers something outside " +
+    "what the user allowed, or you are even slightly unsure. The user sees the question with up to three " +
+    "answer choices and can also answer by voice. Returns their answer in English.",
+  response_timeout_secs: 30,
+  pre_tool_speech: "force",
+  interruption_mode: "allow",
+  api_schema: {
+    url: `${base}/api/proof/ask?token=${encodeURIComponent(token)}`,
+    method: "POST",
+    request_body_schema: {
+      type: "object",
+      description: "The question for the user.",
+      required: ["question_en", "question_de", "options"],
+      properties: {
+        question_en: {
+          type: "string",
+          description: "Short, plain English question for the user, e.g. 'Which light is broken?'",
+        },
+        question_de: {
+          type: "string",
+          description: "What the business asked or said, in German, as close to their words as possible.",
+        },
+        options: {
+          type: "array",
+          description: "Up to three short likely answers in English, e.g. ['By the entrance', 'By the bins', 'Both']. Empty if none make sense.",
+          items: { type: "string", description: "One short answer choice in English." },
+        },
+      },
+    },
+  },
+};
+
+const id = env.ELEVENLABS_TOOL_ID_ASK_USER;
+const res = await fetch(`https://api.elevenlabs.io/v1/convai/tools${id ? `/${id}` : ""}`, {
+  method: id ? "PATCH" : "POST",
+  headers: { "content-type": "application/json", "xi-api-key": key },
+  body: JSON.stringify({ tool_config }),
+});
+const data = await res.json().catch(() => ({}));
+if (!res.ok) {
+  console.error(`ElevenLabs said ${res.status}:`, JSON.stringify(data, null, 2));
+  process.exit(1);
+}
+if (id) {
+  console.log(`Updated ask_user (${id}) to ${base}`);
+} else {
+  console.log(`Created ask_user. Add this line to .env.local:\nELEVENLABS_TOOL_ID_ASK_USER=${data.id}`);
+  console.log("Then in ElevenLabs: Doch DE > Tools > add the existing tool 'ask_user' > Publish.");
+}
