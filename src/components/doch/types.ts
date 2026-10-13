@@ -1,19 +1,21 @@
 // Shared types for the Doch app screens.
 
 // What Doch DE gets for one call. Until the Doch EN hand-over is built,
-// the user fills these in by hand on the plan sheet. German fields go to Doch as written.
+// the user fills these in by hand on the plan sheet. Everything is in English
+// (Doch reads English and speaks German), except germanName, which Doch says word for word.
 export type Plan = {
   contactName: string; // shown in the app, e.g. "Hausverwaltung Müller"
   phone: string; // +49…
   germanName: string; // with article, e.g. "der Hausverwaltung Müller"
-  connection: string; // German, e.g. "Mieter in der Beispielstraße 12"; empty = first contact
-  goal: string; // German
-  facts: string; // German, what Doch may share
-  times: string; // German, times the user accepts
-  proxyReason: string; // German, optional
+  connection: string; // e.g. "Tenant at Beispielstraße 12"; empty = first contact
+  goal: string;
+  facts: string; // what Doch may share
+  times: string; // times the user accepts
+  proxyChoice: "none" | "german" | "busy" | "other"; // why the user isn't calling themselves
+  proxyOther: string;
 };
 
-export type Profile = { fullName: string; email: string };
+export type Profile = { fullName: string; email: string; mobile: string };
 
 export type LineItem = {
   kind: "line";

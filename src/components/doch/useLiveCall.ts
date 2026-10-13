@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CaptionEvent } from "@/lib/proof/captions";
+import { proxyReasonFor } from "./validation";
 import type { EndReason, LineItem, LiveCallState, Plan, TimelineItem } from "./types";
 
 const initialState: LiveCallState = {
@@ -143,7 +144,7 @@ export function useLiveCall() {
             callGoal: plan.goal,
             clearedDetails: plan.facts,
             availableTimes: plan.times,
-            proxyReason: plan.proxyReason,
+            proxyReason: proxyReasonFor(plan),
           }),
         });
         const data = (await res.json().catch(() => ({}))) as { error?: string };

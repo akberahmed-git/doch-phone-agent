@@ -28,17 +28,18 @@ import { useLiveCall } from "./useLiveCall";
 
 type Screen = "setup" | MainScreen | "live" | "report";
 
-const defaultProfile: Profile = { fullName: "Akber Ahmed", email: "" };
+const defaultProfile: Profile = { fullName: "Akber Ahmed", email: "", mobile: "+49" };
 
 const defaultPlan: Plan = {
   contactName: "Hausverwaltung Müller",
   phone: "",
   germanName: "der Hausverwaltung Müller",
-  connection: "Mieter in der Beispielstraße 12",
-  goal: "Eine kaputte Lampe im Innenhof melden und einen Termin für die Reparatur vereinbaren.",
-  facts: "Name, Adresse: Beispielstraße 12, 13347 Berlin",
-  times: "werktags 8 bis 12 Uhr, diese oder nächste Woche",
-  proxyReason: "",
+  connection: "Tenant at Beispielstraße 12",
+  goal: "Report a broken light in the courtyard and book a time for the repair.",
+  facts: "Name, address: Beispielstraße 12, 13347 Berlin",
+  times: "Weekday mornings 8 to 12, this week or next",
+  proxyChoice: "none",
+  proxyOther: "",
 };
 
 // Browser storage is a convenience only: the app works the same without it.
@@ -69,7 +70,7 @@ export default function DochApp() {
   const [reportCallId, setReportCallId] = useState<string | null>(null);
   const [sampleKind, setSampleKind] = useState<SampleReportKind | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState<false | "plain" | "errors">(false);
   const [addOpen, setAddOpen] = useState(false);
   const [detail, setDetail] = useState<ContactInfo | null>(null);
   const { state: call, start, markAnswered, clear } = useLiveCall();
@@ -85,7 +86,9 @@ export default function DochApp() {
     const setupDone = load<{ done: boolean }>("doch.setup", { done: false }).done;
     /* eslint-disable react-hooks/set-state-in-effect */
     setProfile(load("doch.profile", defaultProfile));
-    setPlan(load("doch.plan", defaultPlan));
+    // v2: plan fields switched from German to English, so older saved plans are dropped.
+    setPlan(load("doch.plan.v2", defaultPlan));
+    setContacts([...sampleContacts, ...load<{ list: ContactInfo[] }>("doch.contacts", { list: [] }).list]);
     setShowSamples(load<{ on: boolean }>("doch.samples", { on: false }).on);
     setScreen(setupDone ? "calls" : "setup");
     setReady(true);
@@ -131,22 +134,27 @@ export default function DochApp() {
       const existing = list.find((c) => c.id === id);
       return existing ? list.map((c) => (c.id === id ? { ...record, finishedAt: existing.finishedAt } : c)) : [record, ...list];
     });
-    if (savedCallFor.current === call.startedAt) return;
-    savedCallFor.current = call.startedAt;
+  }, [call]);
+
+  // Separate from the effect above, so late captions don't cancel the timer.
+  const endedCallId = call.phase === "ended" && call.endReason !== "error" && call.startedAt ? String(call.startedAt) : null;
+  useEffect(() => {
+    if (!endedCallId || savedCallFor.current === Number(endedCallId)) return;
+    savedCallFor.current = Number(endedCallId);
     const timer = window.setTimeout(() => {
       // Only jump to the report if they're still watching the call.
       if (screenRef.current !== "live") return;
-      setReportCallId(id);
+      setReportCallId(endedCallId);
       setScreen("report");
     }, 2000);
     return () => window.clearTimeout(timer);
-  }, [call]);
+  }, [endedCallId]);
 
   const navigate = useCallback((next: MainScreen) => setScreen(next), []);
 
   function updatePlan(next: Plan) {
     setPlan(next);
-    save("doch.plan", next);
+    save("doch.plan.v2", next);
   }
 
   function selectContact(contact: ContactInfo) {
@@ -155,8 +163,8 @@ export default function DochApp() {
       ...plan,
       contactName: contact.name,
       germanName: contact.german,
-      connection: contact.connectionDe,
-      phone: contact.name === plan.contactName ? plan.phone : sampleContacts.some((c) => c.name === contact.name) ? "" : contact.phone,
+      connection: contact.connection,
+      phone: contact.name === plan.contactName ? plan.phone : contact.sample ? "" : contact.phone,
     });
   }
 
@@ -275,13 +283,14 @@ export default function DochApp() {
               userName={profile.fullName}
               onClose={() => setPlanOpen(false)}
               onCall={startCall}
-              onEdit={() => setEditOpen(true)}
+              onEdit={(showErrors) => setEditOpen(showErrors ? "errors" : "plain")}
               callBusy={callRunning}
             />
           )}
           {editOpen && (
             <EditPlanSheet
               plan={plan}
+              showErrors={editOpen === "errors"}
               close={() => setEditOpen(false)}
               save={(next) => {
                 updatePlan(next);
@@ -293,10 +302,12 @@ export default function DochApp() {
             <AddContactSheet
               close={() => setAddOpen(false)}
               save={(contact) => {
-                setContacts((list) => [...list.filter((c) => c.name !== contact.name), contact]);
+                const next = [...contacts.filter((c) => c.name !== contact.name), contact];
+                setContacts(next);
+                save("doch.contacts", { list: next.filter((c) => !c.sample) });
                 setAddOpen(false);
                 if (screen === "brief") {
-                  updatePlan({ ...plan, contactName: contact.name, germanName: contact.german, connection: contact.connectionDe, phone: contact.phone });
+                  updatePlan({ ...plan, contactName: contact.name, germanName: contact.german, connection: contact.connection, phone: contact.phone });
                 }
               }}
             />

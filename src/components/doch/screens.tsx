@@ -4,24 +4,42 @@
 // Setup, Calls, Brief, Contacts and Profile still use sample content.
 // The plan sheet and the call report use real data.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ChoiceField, CodeField, PhoneField, SelectField, TextField, useValidation } from "./fields";
 import { Transcript } from "./LiveCall";
+import { PROXY_OPTIONS, emailError, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, requiredError } from "./validation";
 import type { FinishedCall, Plan, Profile, SampleReportKind } from "./types";
-import { BackButton, Icon, PageTitle, PrimaryButton, SheetFrame, Shell, StatusPill, formatTime, isGermanNumber, type MainScreen } from "./ui";
+import { BackButton, Icon, PageTitle, PrimaryButton, SheetFrame, Shell, StatusPill, formatTime, type MainScreen } from "./ui";
 
 /* ---------- Setup ---------- */
 
 export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile: Profile) => void }) {
   const [step, setStep] = useState(1);
+  const [mobile, setMobile] = useState(profile.mobile || "+49");
+  const [code, setCode] = useState("");
   const [fullName, setFullName] = useState(profile.fullName);
   const [email, setEmail] = useState(profile.email);
+  const [street, setStreet] = useState("Beispielstraße 12");
+  const [part, setPart] = useState("");
+  const [floor, setFloor] = useState("");
+  const [postcode, setPostcode] = useState("13347");
+  const [city, setCity] = useState("Berlin");
+  const container = useRef<HTMLElement>(null);
+
+  const step1 = useValidation({ mobile: phoneError(mobile, "own") }, { mobile: !parsePhone(mobile).digits });
+  const step2 = useValidation({ code: /^\d{6}$/.test(code) ? null : "Enter all 6 digits from the call." }, { code: !code.trim() });
+  const step3 = useValidation(
+    { fullName: requiredError(fullName, "Add your full name. Doch says it when it calls."), email: emailError(email), postcode: postcodeError(postcode) },
+    { fullName: !fullName.trim(), email: !email.trim(), postcode: !postcode },
+  );
+
   return (
     <div className="screen setup-screen">
       <div className="status-bar">
         <span>9:41</span>
         <span className="status-icons">● ᯤ ▰</span>
       </div>
-      <main className="setup-content">
+      <main className="setup-content" ref={container}>
         <span className="wordmark setup-wordmark">Doch</span>
         <div className="step-dots" aria-label={`Step ${step} of 3`}>
           {[1, 2, 3].map((dot) => (
@@ -35,13 +53,10 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
               <h1>Your number</h1>
             </div>
             <div className="form-section">
-              <label>
-                Mobile number
-                <input defaultValue="+49 " inputMode="tel" autoFocus />
-              </label>
+              <PhoneField label="Mobile number" value={mobile} onChange={setMobile} error={step1.show("mobile") ? phoneError(mobile, "own") : null} onBlur={step1.blur("mobile")} autoFocus />
             </div>
             <p className="supporting">Doch calls from your own number, so businesses see a normal call. We&apos;ll verify it once.</p>
-            <PrimaryButton onClick={() => setStep(2)}>Verify my number</PrimaryButton>
+            <PrimaryButton onClick={() => step1.submit(container.current, () => setStep(2))}>Verify my number</PrimaryButton>
           </div>
         )}
         {step === 2 && (
@@ -49,17 +64,13 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
             <div>
               <p className="eyebrow">STEP 2 OF 3</p>
               <h1>Enter the code</h1>
-              <p className="intro">We&apos;re calling you now with a 6-digit code.</p>
+              <p className="intro">We&apos;re calling {formatPhone(mobile)} now with a 6-digit code.</p>
             </div>
-            <div className="code-row">
-              {["4", "8", "2", "", "", ""].map((value, index) => (
-                <input aria-label={`Digit ${index + 1}`} defaultValue={value} maxLength={1} inputMode="numeric" key={index} />
-              ))}
-            </div>
-            <button className="text-link" type="button">
-              Call me again
+            <CodeField value={code} onChange={setCode} error={step2.show("code") ? "Enter all 6 digits from the call." : null} />
+            <button className="text-link" type="button" onClick={() => setStep(1)}>
+              Wrong number? Change it
             </button>
-            <PrimaryButton onClick={() => setStep(3)}>Continue</PrimaryButton>
+            <PrimaryButton onClick={() => step2.submit(container.current, () => setStep(3))}>Continue</PrimaryButton>
           </div>
         )}
         {step === 3 && (
@@ -69,43 +80,18 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
               <h1>About you</h1>
             </div>
             <div className="form-section compact">
-              <label>
-                Full name
-                <input value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" />
-              </label>
-              <label>
-                <span>
-                  Email <span className="required-label">Required</span>
-                </span>
-                <input value={email} type="email" onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-              </label>
-              <label>
-                Street and number
-                <input defaultValue="Beispielstraße 12" />
-              </label>
-              <label>
-                Building part
-                <input placeholder="e.g. Hinterhaus" />
-              </label>
+              <TextField label="Full name" value={fullName} onChange={setFullName} autoComplete="name" error={step3.show("fullName") ? requiredError(fullName, "Add your full name. Doch says it when it calls.") : null} onBlur={step3.blur("fullName")} />
+              <TextField label="Email" value={email} onChange={setEmail} type="email" inputMode="email" autoComplete="email" error={step3.show("email") ? emailError(email) : null} onBlur={step3.blur("email")} />
+              <TextField label="Street and number (optional)" value={street} onChange={setStreet} autoComplete="street-address" />
+              <TextField label="Building part (optional)" value={part} onChange={setPart} placeholder="e.g. Hinterhaus" />
               <div className="field-pair">
-                <label>
-                  Floor
-                  <input placeholder="e.g. 2. OG" />
-                </label>
-                <label>
-                  Postcode
-                  <input defaultValue="13347" inputMode="numeric" />
-                </label>
+                <TextField label="Floor (optional)" value={floor} onChange={setFloor} placeholder="e.g. 2. OG" />
+                <TextField label="Postcode (optional)" value={postcode} onChange={setPostcode} digitsOnly maxLength={5} autoComplete="postal-code" error={step3.show("postcode") ? postcodeError(postcode) : null} onBlur={step3.blur("postcode")} />
               </div>
-              <label>
-                City
-                <input defaultValue="Berlin" />
-              </label>
+              <TextField label="City (optional)" value={city} onChange={setCity} />
             </div>
             <p className="supporting">Doch only shares what you allow in each call. Your number and email are needed so businesses can reach you.</p>
-            <PrimaryButton disabled={!fullName.trim() || !email.trim()} onClick={() => onDone({ fullName: fullName.trim(), email: email.trim() })}>
-              Done
-            </PrimaryButton>
+            <PrimaryButton onClick={() => step3.submit(container.current, () => onDone({ fullName: fullName.trim(), email: email.trim(), mobile }))}>Done</PrimaryButton>
           </div>
         )}
       </main>
@@ -334,10 +320,24 @@ export function PlanSheet({
   userName: string;
   onClose: () => void;
   onCall: () => void;
-  onEdit: () => void;
+  onEdit: (showErrors: boolean) => void;
   callBusy: boolean;
 }) {
-  const hasNumber = isGermanNumber(plan.phone);
+  const [busyNote, setBusyNote] = useState(false);
+  const errors = planErrors(plan);
+  const phoneOk = !errors.phone;
+  function makeTheCall() {
+    if (callBusy) {
+      setBusyNote(true);
+      return;
+    }
+    // Something missing or wrong: open the form with the problems marked.
+    if (hasErrors(errors)) {
+      onEdit(true);
+      return;
+    }
+    onCall();
+  }
   return (
     <div className="overlay">
       <button className="sheet-backdrop" type="button" aria-label="Close plan" onClick={onClose} />
@@ -350,9 +350,9 @@ export function PlanSheet({
             <p>
               <span>Calling</span>
               <strong>
-                {plan.contactName}
+                {plan.contactName || <span className="missing">Not set</span>}
                 <br />
-                {hasNumber ? plan.phone : <span className="missing">Number missing</span>}
+                {phoneOk ? formatPhone(plan.phone) : <span className="missing">{parsePhone(plan.phone).digits ? "Number needs fixing" : "Number missing"}</span>}
               </strong>
             </p>
             <p>
@@ -365,11 +365,15 @@ export function PlanSheet({
             </p>
             <p>
               <span>Can agree to</span>
-              <strong className={plan.times ? "" : "missing"}>{plan.times || "Not set"}</strong>
+              <strong className={plan.times ? "" : "missing"}>{plan.times || "Nothing, Doch will check with you"}</strong>
             </p>
             <p>
               <span>If they can&apos;t do your times</span>
               <strong>Doch checks with you first</strong>
+            </p>
+            <p>
+              <span>If they ask why you&apos;re not calling</span>
+              <strong>{proxyLabelFor(plan)}</strong>
             </p>
             <p className="full-note">Never outside Mon to Fri, 8:00 to 18:00.</p>
           </div>
@@ -386,17 +390,16 @@ export function PlanSheet({
             <p className="full-note">Never shared: date of birth, insurance or bank details.</p>
           </div>
           <p className="sheet-note">If they ask for anything else, Doch pauses and asks you.</p>
-          <p className="test-note">Test mode: until the voice briefing is connected, these details come from “Change something”. Doch gets them exactly as written.</p>
+          <p className="test-note">Test mode: until the voice briefing is connected, these details come from “Change something”. Doch reads them in English and speaks German.</p>
         </div>
         <div className="sheet-actions">
-          {hasNumber ? (
-            <PrimaryButton onClick={onCall} disabled={callBusy}>
-              {callBusy ? "A call is running" : "Make the call"}
-            </PrimaryButton>
-          ) : (
-            <PrimaryButton onClick={onEdit}>Add the number</PrimaryButton>
+          {busyNote && (
+            <p className="action-error" role="alert">
+              A call is already running. Wait for it to end first.
+            </p>
           )}
-          <button className="text-link" type="button" onClick={onEdit}>
+          <PrimaryButton onClick={makeTheCall}>Make the call</PrimaryButton>
+          <button className="text-link" type="button" onClick={() => onEdit(false)}>
             Change something
           </button>
         </div>
@@ -405,55 +408,69 @@ export function PlanSheet({
   );
 }
 
-export function EditPlanSheet({ plan, close, save }: { plan: Plan; close: () => void; save: (plan: Plan) => void }) {
+export function EditPlanSheet({ plan, close, save, showErrors }: { plan: Plan; close: () => void; save: (plan: Plan) => void; showErrors: boolean }) {
   const [draft, setDraft] = useState(plan);
-  const set = (key: keyof Plan) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [key]: e.target.value }));
-  const phoneOk = draft.phone.trim() === "" || draft.phone.trim() === "+49" || isGermanNumber(draft.phone);
+  const container = useRef<HTMLDivElement>(null);
+  const errors = planErrors(draft);
+  const v = useValidation(errors, {
+    contactName: !draft.contactName.trim(),
+    phone: !parsePhone(draft.phone).digits,
+    germanName: !draft.germanName.trim(),
+    goal: !draft.goal.trim(),
+  });
+  const { setAttempted } = v;
+  useEffect(() => {
+    if (showErrors) setAttempted(true);
+  }, [showErrors, setAttempted]);
+  const set = (key: keyof Plan) => (value: string) => setDraft((d) => ({ ...d, [key]: value }));
   return (
     <SheetFrame title="Change the plan" close={close}>
-      <div className="form-section compact">
-        <label>
-          Who
-          <input value={draft.contactName} onChange={set("contactName")} placeholder="Business or person" />
-        </label>
-        <label className={phoneOk ? "" : "field-error"}>
-          Number
-          <input value={draft.phone} onChange={set("phone")} inputMode="tel" placeholder="+49 30 1234567" />
-          {!phoneOk && <small className="field-error">Use a German number starting with +49.</small>}
-        </label>
-        <label>
-          How Doch says it (German)
-          <input value={draft.germanName} onChange={set("germanName")} placeholder="der Hausverwaltung Müller" />
-          <small>Used in “Bin ich hier richtig bei …?”</small>
-        </label>
-        <label>
-          Your connection (German)
-          <input value={draft.connection} onChange={set("connection")} placeholder="Mieter in der … / Patientin bei Ihnen" />
-          <small>Leave empty if it&apos;s the first contact.</small>
-        </label>
-        <label>
-          What the call is about (German)
-          <textarea rows={3} value={draft.goal} onChange={set("goal")} />
-        </label>
-        <label>
-          What Doch may share (German)
-          <textarea rows={2} value={draft.facts} onChange={set("facts")} placeholder="Name, Adresse: …, E-Mail: …" />
-        </label>
-        <label>
-          Times you can do (German)
-          <input value={draft.times} onChange={set("times")} placeholder="werktags 8 bis 12 Uhr" />
-        </label>
-        <label>
-          Why you&apos;re not calling yourself (optional, German)
-          <input value={draft.proxyReason} onChange={set("proxyReason")} />
-        </label>
+      <div ref={container}>
+        {v.attempted && hasErrors(errors) && (
+          <p className="form-error-summary" role="alert">
+            A few things need fixing before Doch can call.
+          </p>
+        )}
+        <div className="form-section compact">
+          <TextField label="Who" value={draft.contactName} onChange={set("contactName")} placeholder="Business or person" error={v.show("contactName") ? errors.contactName : null} onBlur={v.blur("contactName")} />
+          <PhoneField label="Number" value={draft.phone} onChange={set("phone")} error={v.show("phone") ? errors.phone : null} onBlur={v.blur("phone")} />
+          <TextField
+            label="How Doch says it (German)"
+            value={draft.germanName}
+            onChange={set("germanName")}
+            placeholder="der Hausverwaltung Müller"
+            hint="Doch says this word for word: “Bin ich hier richtig bei …?”"
+            error={v.show("germanName") ? errors.germanName : null}
+            onBlur={v.blur("germanName")}
+          />
+          <TextField label="Your connection (optional)" value={draft.connection} onChange={set("connection")} placeholder="Tenant at …, Patient, Customer" hint="Leave empty if it's the first contact." />
+          <TextField
+            label="What the call is about"
+            value={draft.goal}
+            onChange={set("goal")}
+            multiline
+            rows={3}
+            placeholder="Report a broken light in the courtyard and book a repair."
+            error={v.show("goal") ? errors.goal : null}
+            onBlur={v.blur("goal")}
+          />
+          <TextField label="What Doch may share (optional)" value={draft.facts} onChange={set("facts")} multiline placeholder="Name, address: …, email: …" hint="Empty means only your name." />
+          <TextField label="Times you can do (optional)" value={draft.times} onChange={set("times")} placeholder="Weekday mornings 8 to 12" hint="Empty means Doch checks any time with you." />
+          <ChoiceField
+            label="If they ask why you're not calling yourself"
+            name="proxy"
+            options={PROXY_OPTIONS}
+            value={draft.proxyChoice}
+            onChange={(value) => setDraft((d) => ({ ...d, proxyChoice: value }))}
+            other={draft.proxyOther}
+            onOtherChange={set("proxyOther")}
+            otherValue="other"
+            otherPlaceholder="Other reason (optional)"
+            error={v.show("proxyOther") ? errors.proxyOther : null}
+          />
+        </div>
+        <PrimaryButton onClick={() => v.submit(container.current, () => save({ ...draft, contactName: draft.contactName.trim(), germanName: draft.germanName.trim() }))}>Save</PrimaryButton>
       </div>
-      <PrimaryButton
-        disabled={!phoneOk || !draft.contactName.trim()}
-        onClick={() => save({ ...draft, contactName: draft.contactName.trim(), phone: draft.phone.trim() })}
-      >
-        Save
-      </PrimaryButton>
     </SheetFrame>
   );
 }
@@ -651,18 +668,18 @@ export function CallReport({ call, done, again }: { call: FinishedCall; done: ()
 
 export type ContactInfo = {
   name: string;
-  phone: string;
+  phone: string; // "+49…"
   group: string;
-  connection: string; // English, shown in the app
-  connectionDe: string; // German, what Doch says
+  connection: string; // e.g. "Tenant at Beispielstraße 12", empty for a first contact
   german: string; // name with article, what Doch says
+  sample?: boolean; // made-up number, never copied into a plan
 };
 
 export const sampleContacts: ContactInfo[] = [
-  { name: "Hausverwaltung Müller", phone: "+49 30 123 4567", group: "Home", connection: "Tenant at Beispielstraße 12", connectionDe: "Mieter in der Beispielstraße 12", german: "der Hausverwaltung Müller" },
-  { name: "Praxis Dr. Yilmaz", phone: "+49 30 987 6543", group: "Health", connection: "Patient", connectionDe: "Patient bei Ihnen", german: "der Praxis Dr. Yilmaz" },
-  { name: "Zahnarzt Praxis Nord", phone: "+49 30 555 0199", group: "Health", connection: "Patient", connectionDe: "Patient bei Ihnen", german: "der Zahnarzt Praxis Nord" },
-  { name: "Saal Digital", phone: "+49 89 660 567 00", group: "Other", connection: "Customer", connectionDe: "Kunde bei Ihnen", german: "Saal Digital" },
+  { name: "Hausverwaltung Müller", phone: "+49301234567", group: "Home", connection: "Tenant at Beispielstraße 12", german: "der Hausverwaltung Müller", sample: true },
+  { name: "Praxis Dr. Yilmaz", phone: "+49309876543", group: "Health", connection: "Patient", german: "der Praxis Dr. Yilmaz", sample: true },
+  { name: "Zahnarzt Praxis Nord", phone: "+49305550199", group: "Health", connection: "Patient", german: "der Zahnarzt Praxis Nord", sample: true },
+  { name: "Saal Digital", phone: "+498966056700", group: "Other", connection: "Customer", german: "Saal Digital", sample: true },
 ];
 
 export function Contacts({ contacts, navigate, openAdd, openDetail }: { contacts: ContactInfo[]; navigate: (screen: MainScreen) => void; openAdd: () => void; openDetail: (contact: ContactInfo) => void }) {
@@ -678,27 +695,29 @@ export function Contacts({ contacts, navigate, openAdd, openDetail }: { contacts
         >
           Contacts
         </PageTitle>
-        {["Home", "Health", "Other"].map((group) => (
-          <section className="contact-group" key={group}>
-            <p className="section-label">{group}</p>
-            <div className="list-section">
-              {contacts
-                .filter((contact) => contact.group === group)
-                .map((contact) => (
+        {["Home", "Health", "Other"].map((group) => {
+          const inGroup = contacts.filter((contact) => contact.group === group);
+          if (inGroup.length === 0) return null;
+          return (
+            <section className="contact-group" key={group}>
+              <p className="section-label">{group}</p>
+              <div className="list-section">
+                {inGroup.map((contact) => (
                   <button className="contact-row" type="button" onClick={() => openDetail(contact)} key={contact.name}>
                     <span>
                       <strong>{contact.name}</strong>
-                      <small>{contact.connection.split(" at")[0]}</small>
+                      <small>{(contact.connection || "First contact").split(" at")[0]}</small>
                     </span>
                     <span className="contact-last">
-                      <small>12 Oct</small>
+                      <small>{contact.sample ? "12 Oct" : "New"}</small>
                       <Icon name="chevron" />
                     </span>
                   </button>
                 ))}
-            </div>
-          </section>
-        ))}
+              </div>
+            </section>
+          );
+        })}
         <p className="footer-copy">Doch only calls numbers you save or type. It never looks numbers up.</p>
       </main>
     </Shell>
@@ -711,7 +730,7 @@ export function ContactDetailSheet({ contact, close, call }: { contact: ContactI
       <div className="list-section contact-details">
         <p>
           <span>Phone number</span>
-          <strong>{contact.phone}</strong>
+          <strong>{formatPhone(contact.phone)}</strong>
         </p>
         <p>
           <span>Group</span>
@@ -719,7 +738,7 @@ export function ContactDetailSheet({ contact, close, call }: { contact: ContactI
         </p>
         <p>
           <span>Your connection</span>
-          <strong>{contact.connection}</strong>
+          <strong>{contact.connection || "First contact"}</strong>
         </p>
         <p>
           <span>How Doch says it</span>
@@ -727,17 +746,21 @@ export function ContactDetailSheet({ contact, close, call }: { contact: ContactI
           <small>Used in German: “Bin ich hier richtig bei {contact.german}?”</small>
         </p>
       </div>
-      <p className="section-label">LAST CALLS</p>
-      <div className="list-section contact-history">
-        <p>
-          <span>Technician booked</span>
-          <small>Today</small>
-        </p>
-        <p>
-          <span>Repair reported</span>
-          <small>4 Sep</small>
-        </p>
-      </div>
+      {contact.sample && (
+        <>
+          <p className="section-label">LAST CALLS</p>
+          <div className="list-section contact-history">
+            <p>
+              <span>Technician booked</span>
+              <small>Today</small>
+            </p>
+            <p>
+              <span>Repair reported</span>
+              <small>4 Sep</small>
+            </p>
+          </div>
+        </>
+      )}
       <PrimaryButton onClick={call}>Call</PrimaryButton>
     </SheetFrame>
   );
@@ -745,64 +768,58 @@ export function ContactDetailSheet({ contact, close, call }: { contact: ContactI
 
 export function AddContactSheet({ close, save }: { close: () => void; save: (contact: ContactInfo) => void }) {
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("+49 ");
+  const [phone, setPhone] = useState("+49");
   const [group, setGroup] = useState("Home");
   const [connection, setConnection] = useState("");
   const [germanName, setGermanName] = useState("");
   const [germanTouched, setGermanTouched] = useState(false);
-  const phoneOk = isGermanNumber(phone);
+  const container = useRef<HTMLDivElement>(null);
+  const errors = {
+    name: requiredError(name, "Add a name for this contact."),
+    phone: phoneError(phone, "call"),
+    german: requiredError(germanName, "Add how Doch should say the name in German."),
+  };
+  const v = useValidation(errors, { name: !name.trim(), phone: !parsePhone(phone).digits, german: !germanName.trim() });
   return (
     <SheetFrame title="Add contact" close={close}>
-      <div className="form-section compact">
-        <label>
-          Name
-          <input
+      <div ref={container}>
+        <div className="form-section compact">
+          <TextField
+            label="Name"
             placeholder="Business or person"
             value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (!germanTouched) setGermanName(e.target.value ? `der ${e.target.value}` : "");
+            onChange={(value) => {
+              setName(value);
+              if (!germanTouched) setGermanName(value.trim() ? `der ${value.trim()}` : "");
             }}
+            error={v.show("name") ? errors.name : null}
+            onBlur={v.blur("name")}
             autoFocus
           />
-        </label>
-        <label>
-          Phone
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
-        </label>
-        <label>
-          Group
-          <select value={group} onChange={(e) => setGroup(e.target.value)}>
-            <option>Home</option>
-            <option>Health</option>
-            <option>Other</option>
-          </select>
-        </label>
-        <label>
-          Your connection (German, for Doch)
-          <input value={connection} onChange={(e) => setConnection(e.target.value)} placeholder="Mieter in der …, Patientin bei Ihnen, or empty" />
-        </label>
-        <label>
-          How Doch says it
-          <input
+          <PhoneField label="Phone" value={phone} onChange={setPhone} error={v.show("phone") ? errors.phone : null} onBlur={v.blur("phone")} />
+          <SelectField label="Group" value={group} onChange={setGroup} options={["Home", "Health", "Other"]} />
+          <TextField label="Your connection (optional)" value={connection} onChange={setConnection} placeholder="Tenant at …, Patient, Customer" hint="Leave empty if it's the first contact." />
+          <TextField
+            label="How Doch says it (German)"
             value={germanName}
-            onChange={(e) => {
+            onChange={(value) => {
               setGermanTouched(true);
-              setGermanName(e.target.value);
+              setGermanName(value);
             }}
-            placeholder="German name with article"
+            placeholder="der Praxis Dr. Atmaca"
+            hint="Check the article: der Praxis, der Hausverwaltung, dem Bürgeramt."
+            error={v.show("german") ? errors.german : null}
+            onBlur={v.blur("german")}
           />
-          <small>Used when Doch introduces who it&apos;s calling.</small>
-        </label>
+        </div>
+        <PrimaryButton
+          onClick={() =>
+            v.submit(container.current, () => save({ name: name.trim(), phone, group, connection: connection.trim(), german: germanName.trim() }))
+          }
+        >
+          Save contact
+        </PrimaryButton>
       </div>
-      <PrimaryButton
-        disabled={!name.trim() || !phoneOk}
-        onClick={() =>
-          save({ name: name.trim(), phone: phone.trim(), group, connection: connection.trim() || "First contact", connectionDe: connection.trim(), german: germanName.trim() || name.trim() })
-        }
-      >
-        Save contact
-      </PrimaryButton>
     </SheetFrame>
   );
 }
@@ -846,7 +863,7 @@ export function ProfileScreen({
             <strong>Mobile</strong>
             <span>
               <b>
-                +49 176 … <StatusPill>Verified</StatusPill>
+                {formatPhone(profile.mobile) || "Not set"} <StatusPill>Verified</StatusPill>
               </b>
               <small>
                 Shown as caller ID · <u>Re-verify</u>

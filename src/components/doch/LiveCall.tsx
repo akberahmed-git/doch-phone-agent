@@ -223,7 +223,11 @@ function QuestionSheet({
 
   async function send(answer: string) {
     const text = answer.trim();
-    if (!text || sending) return;
+    if (sending) return;
+    if (!text) {
+      setError("Type an answer first, or tap one of the options.");
+      return;
+    }
     setSending(true);
     setError("");
     try {
@@ -349,8 +353,18 @@ function QuestionSheet({
               send(typed);
             }}
           >
-            <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Type your answer" aria-label="Your answer" autoFocus />
-            <button type="submit" disabled={sending || !typed.trim()}>
+            <input
+              value={typed}
+              onChange={(e) => {
+                setTyped(e.target.value);
+                if (error) setError("");
+              }}
+              placeholder="Type your answer"
+              aria-label="Your answer"
+              aria-invalid={error ? true : undefined}
+              autoFocus
+            />
+            <button type="submit" disabled={sending}>
               Send
             </button>
           </form>
