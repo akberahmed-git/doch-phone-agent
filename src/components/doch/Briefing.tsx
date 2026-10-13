@@ -96,7 +96,11 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
       setPhase("live");
     },
     onMessage: ({ message, role }) => {
-      const text = message.trim();
+      // Doch EN's voice uses tags like "[warmly]"; they're for the voice, not the chat.
+      const text = message
+        .replace(/\[[a-z][a-z ]{1,24}\]\s*/gi, "")
+        .replace(/\s*\u2014\s*/g, ", ")
+        .trim();
       if (!text) return;
       setBubbles((list) => [...list, { role: role === "user" ? "you" : "doch", text }]);
     },

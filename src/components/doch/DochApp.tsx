@@ -242,7 +242,7 @@ export default function DochApp() {
   function startCall() {
     setPlanOpen(false);
     setScreen("live");
-    start(plan, profile.fullName, profile.verified ? profile.mobile : undefined);
+    start(plan, profile.fullName, profile.verified ? profile.mobile : undefined, profile.email);
   }
 
   function finishReport() {

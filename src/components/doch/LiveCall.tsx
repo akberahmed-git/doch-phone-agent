@@ -111,10 +111,18 @@ export function LiveCall({
     return () => window.cancelAnimationFrame(frame);
   }, [scrollKey, autoScroll]);
 
+  // Only the user's own scrolling may stop the auto-follow. Scroll events from the app's
+  // own smooth scrolling (while new lines keep growing the list) used to switch it off by mistake.
+  const userScrollAt = useRef(0);
+  const markUserScroll = () => {
+    userScrollAt.current = Date.now();
+  };
   const handleScroll = () => {
     const list = captionsRef.current;
     if (!list) return;
-    setAutoScroll(list.scrollHeight - list.scrollTop - list.clientHeight < 28);
+    const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+    if (atBottom) setAutoScroll(true);
+    else if (Date.now() - userScrollAt.current < 1000) setAutoScroll(false);
   };
   const scrollToLatest = () => {
     setAutoScroll(true);
@@ -144,7 +152,16 @@ export function LiveCall({
           </div>
         </div>
         <div className="captions-wrap">
-          <div className="captions" ref={captionsRef} onScroll={handleScroll} aria-live="polite">
+          <div
+            className="captions"
+            ref={captionsRef}
+            onScroll={handleScroll}
+            onWheel={markUserScroll}
+            onTouchMove={markUserScroll}
+            onPointerDown={markUserScroll}
+            onKeyDown={markUserScroll}
+            aria-live="polite"
+          >
             {waitingForPickup && state.timeline.length === 0 && <p className="calling-copy">Calling {name}…</p>}
             <Transcript state={state} businessLabel={businessLabel} />
             {failedToStart && (

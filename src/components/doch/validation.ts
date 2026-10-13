@@ -142,3 +142,10 @@ export function proxyLabelFor(plan: Plan) {
   if (plan.proxyChoice === "other") return plan.proxyOther.trim() || "Not set";
   return PROXY_OPTIONS.find((o) => o.value === plan.proxyChoice)?.label ?? "Don't give a reason";
 }
+
+// The plan only says "email" when the user allowed it; Doch also needs the address itself.
+export function factsWithContact(facts: string, email: string) {
+  const f = facts.trim();
+  if (!email.trim() || !/e-?mail/i.test(f) || f.includes("@")) return f;
+  return `${f}; email address: ${email.trim()}`;
+}

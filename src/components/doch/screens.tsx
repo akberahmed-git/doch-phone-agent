@@ -541,6 +541,37 @@ function ReportList({ items }: { items: string[] }) {
   );
 }
 
+function appointmentLabel(a: { date: string; time: string }) {
+  const d = new Date(`${a.date}T${a.time || "00:00"}:00`);
+  if (Number.isNaN(d.getTime())) return `${a.date} ${a.time}`.trim();
+  const day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  return a.time ? `${day}, ${a.time}` : day;
+}
+
+// A calendar file the user can open to add the appointment (works with Apple, Google and Outlook calendars).
+function calendarLink(a: { date: string; time: string; what: string }, place: string) {
+  const start = new Date(`${a.date}T${a.time || "09:00"}:00`);
+  if (Number.isNaN(start.getTime())) return null;
+  const end = new Date(start.getTime() + 60 * 60_000);
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Doch//EN",
+    "BEGIN:VEVENT",
+    `UID:${stamp(start)}-${Math.random().toString(36).slice(2)}@doch`,
+    `DTSTAMP:${stamp(new Date())}`,
+    `DTSTART:${stamp(start)}`,
+    `DTEND:${stamp(end)}`,
+    `SUMMARY:${(a.what || "Appointment").replace(/[,;\n]/g, " ")}`,
+    `LOCATION:${place.replace(/[,;\n]/g, " ")}`,
+    "DESCRIPTION:Booked by Doch",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  return `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
+}
+
 export function CallReport({ call, done, again, retrySummary }: { call: FinishedCall; done: () => void; again: () => void; retrySummary: () => void }) {
   const [showTranscript, setShowTranscript] = useState(false);
   const talked = call.endReason === "completed";
@@ -567,6 +598,20 @@ export function CallReport({ call, done, again, retrySummary }: { call: Finished
           <p>{meta}</p>
           <StatusPill>{callOutcome(call).pill}</StatusPill>
         </div>
+        {summary?.appointment && (
+          <div className="list-section appointment-card">
+            <span>
+              <small>APPOINTMENT</small>
+              <strong>{appointmentLabel(summary.appointment)}</strong>
+              <em>{summary.appointment.what}</em>
+            </span>
+            {calendarLink(summary.appointment, call.plan.contactName) && (
+              <a className="text-link" href={calendarLink(summary.appointment, call.plan.contactName)!} download="doch-appointment.ics">
+                Add to calendar
+              </a>
+            )}
+          </div>
+        )}
         {talked && (
           <>
             <p className="section-label">WHAT WAS AGREED</p>

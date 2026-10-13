@@ -402,3 +402,11 @@
 .typed-field input[aria-invalid="true"] { color: var(--error); }
 .typed-field-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .typed-field-actions .primary-button { width: auto; min-height: 40px; padding: 8px 20px; font-size: 15px; }
+
+/* Appointment card in the report */
+.appointment-card { margin-bottom: 6px; padding: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.appointment-card > span { display: grid; gap: 3px; }
+.appointment-card small { color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: .6px; }
+.appointment-card strong { font-size: 20px; letter-spacing: -.3px; }
+.appointment-card em { color: #55555a; font-size: 14px; font-style: normal; }
+.appointment-card .text-link { flex: 0 0 auto; color: var(--ink); font-size: 14px; text-decoration: underline; }
