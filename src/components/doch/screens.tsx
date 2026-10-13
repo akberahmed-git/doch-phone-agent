@@ -5,8 +5,9 @@
 // The plan sheet and the call report use real data.
 
 import { useEffect, useRef, useState } from "react";
-import { ChoiceField, CodeField, PhoneField, SelectField, TextField, useValidation } from "./fields";
+import { ChoiceField, PhoneField, SelectField, TextField, useValidation } from "./fields";
 import { Transcript } from "./LiveCall";
+import { VerifyStep, useVerification } from "./VerifyStep";
 import { PROXY_OPTIONS, emailError, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, requiredError } from "./validation";
 import type { FinishedCall, Plan, Profile, SampleReportKind } from "./types";
 import { BackButton, Icon, PageTitle, PrimaryButton, SheetFrame, Shell, StatusPill, formatTime, type MainScreen } from "./ui";
@@ -16,7 +17,7 @@ import { BackButton, Icon, PageTitle, PrimaryButton, SheetFrame, Shell, StatusPi
 export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile: Profile) => void }) {
   const [step, setStep] = useState(1);
   const [mobile, setMobile] = useState(profile.mobile || "+49");
-  const [code, setCode] = useState("");
+  const verify = useVerification(mobile);
   const [fullName, setFullName] = useState(profile.fullName);
   const [email, setEmail] = useState(profile.email);
   const [street, setStreet] = useState("Beispielstraße 12");
@@ -27,7 +28,6 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
   const container = useRef<HTMLElement>(null);
 
   const step1 = useValidation({ mobile: phoneError(mobile, "own") }, { mobile: !parsePhone(mobile).digits });
-  const step2 = useValidation({ code: /^\d{6}$/.test(code) ? null : "Enter all 6 digits from the call." }, { code: !code.trim() });
   const step3 = useValidation(
     { fullName: requiredError(fullName, "Add your full name. Doch says it when it calls."), email: emailError(email), postcode: postcodeError(postcode) },
     { fullName: !fullName.trim(), email: !email.trim(), postcode: !postcode },
@@ -56,22 +56,32 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
               <PhoneField label="Mobile number" value={mobile} onChange={setMobile} error={step1.show("mobile") ? phoneError(mobile, "own") : null} onBlur={step1.blur("mobile")} autoFocus />
             </div>
             <p className="supporting">Doch calls from your own number, so businesses see a normal call. We&apos;ll verify it once.</p>
-            <PrimaryButton onClick={() => step1.submit(container.current, () => setStep(2))}>Verify my number</PrimaryButton>
+            {verify.startError && (
+              <p className="action-error setup-error" role="alert">
+                {verify.startError}
+              </p>
+            )}
+            <PrimaryButton
+              onClick={() =>
+                step1.submit(container.current, async () => {
+                  if (await verify.start()) setStep(2);
+                })
+              }
+            >
+              {verify.phase === "starting" ? "Starting…" : "Verify my number"}
+            </PrimaryButton>
           </div>
         )}
         {step === 2 && (
-          <div className="setup-step">
-            <div>
-              <p className="eyebrow">STEP 2 OF 3</p>
-              <h1>Enter the code</h1>
-              <p className="intro">We&apos;re calling {formatPhone(mobile)} now with a 6-digit code.</p>
-            </div>
-            <CodeField value={code} onChange={setCode} error={step2.show("code") ? "Enter all 6 digits from the call." : null} />
-            <button className="text-link" type="button" onClick={() => setStep(1)}>
-              Wrong number? Change it
-            </button>
-            <PrimaryButton onClick={() => step2.submit(container.current, () => setStep(3))}>Continue</PrimaryButton>
-          </div>
+          <VerifyStep
+            mobile={mobile}
+            verify={verify}
+            changeNumber={() => {
+              verify.reset();
+              setStep(1);
+            }}
+            next={() => setStep(3)}
+          />
         )}
         {step === 3 && (
           <div className="setup-step about-step">
@@ -91,7 +101,7 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
               <TextField label="City (optional)" value={city} onChange={setCity} />
             </div>
             <p className="supporting">Doch only shares what you allow in each call. Your number and email are needed so businesses can reach you.</p>
-            <PrimaryButton onClick={() => step3.submit(container.current, () => onDone({ fullName: fullName.trim(), email: email.trim(), mobile }))}>Done</PrimaryButton>
+            <PrimaryButton onClick={() => step3.submit(container.current, () => onDone({ fullName: fullName.trim(), email: email.trim(), mobile, verified: true }))}>Done</PrimaryButton>
           </div>
         )}
       </main>
@@ -859,14 +869,14 @@ export function ProfileScreen({
         <div className="list-section profile-list">
           <ProfileRow label="Full name" value={profile.fullName} note="all calls" />
           <ProfileRow label="Address" value="Beispielstraße 12, Hinterhaus, 2. OG, 13347 Berlin" note="repairs" />
-          <button className="profile-row mobile-row" type="button">
+          <button className="profile-row mobile-row" type="button" onClick={restartSetup}>
             <strong>Mobile</strong>
             <span>
               <b>
-                {formatPhone(profile.mobile) || "Not set"} <StatusPill>Verified</StatusPill>
+                {formatPhone(profile.mobile) || "Not set"} <StatusPill>{profile.verified ? "Verified" : "Not verified"}</StatusPill>
               </b>
               <small>
-                Shown as caller ID · <u>Re-verify</u>
+                {profile.verified ? "Shown as caller ID" : "Calls use the test number for now"} · <u>{profile.verified ? "Re-verify" : "Verify"}</u>
               </small>
             </span>
             <Icon name="chevron" />

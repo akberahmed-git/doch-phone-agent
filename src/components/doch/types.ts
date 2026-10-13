@@ -15,7 +15,7 @@ export type Plan = {
   proxyOther: string;
 };
 
-export type Profile = { fullName: string; email: string; mobile: string };
+export type Profile = { fullName: string; email: string; mobile: string; verified: boolean };
 
 export type LineItem = {
   kind: "line";

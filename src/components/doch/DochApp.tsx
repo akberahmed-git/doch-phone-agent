@@ -28,7 +28,7 @@ import { useLiveCall } from "./useLiveCall";
 
 type Screen = "setup" | MainScreen | "live" | "report";
 
-const defaultProfile: Profile = { fullName: "Akber Ahmed", email: "", mobile: "+49" };
+const defaultProfile: Profile = { fullName: "Akber Ahmed", email: "", mobile: "+49", verified: false };
 
 const defaultPlan: Plan = {
   contactName: "Hausverwaltung Müller",
@@ -171,7 +171,7 @@ export default function DochApp() {
   function startCall() {
     setPlanOpen(false);
     setScreen("live");
-    start(plan, profile.fullName);
+    start(plan, profile.fullName, profile.verified ? profile.mobile : undefined);
   }
 
   function finishReport() {

@@ -372,3 +372,12 @@
   .with-nav .screen-scroll { height: calc(100% - 132px); }
   .live-layout { height: calc(100% - 96px); }
 }
+
+/* Number verification */
+.verify-code { margin-top: 34px; padding: 22px 0; border-radius: 14px; background: var(--canvas); font-size: 40px; font-weight: 700; letter-spacing: 6px; text-align: center; font-variant-numeric: tabular-nums; }
+.verify-waiting { justify-content: center; }
+.verify-note { margin: 14px 5px 0; }
+.verify-done { margin-top: 30px; }
+.verify-footer { margin-top: auto; text-align: center; }
+.setup-error { margin-top: auto; margin-bottom: 10px; }
+.setup-error + .primary-button { margin-top: 0 !important; }
