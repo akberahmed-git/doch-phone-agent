@@ -114,10 +114,17 @@ export default function DochApp() {
     setPlan(load("doch.plan.v2", defaultPlan));
     setContacts([...sampleContacts, ...load<{ list: ContactInfo[] }>("doch.contacts", { list: [] }).list]);
     setShowSamples(load<{ on: boolean }>("doch.samples", { on: false }).on);
+    // A summary still "pending" from a closed tab will never arrive: offer Try again instead.
+    setCalls(load<{ list: FinishedCall[] }>("doch.calls", { list: [] }).list.map((c) => (c.summaryState === "pending" ? { ...c, summaryState: "failed" } : c)));
     setScreen(setupDone ? "calls" : "setup");
     setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
+
+  // Remember this browser's calls (the latest 30), so reports and upcoming appointments survive a reload.
+  useEffect(() => {
+    if (ready) save("doch.calls", { list: calls.slice(0, 30) });
+  }, [calls, ready]);
 
   const callRunning = call.phase !== "idle" && call.phase !== "ended";
 
