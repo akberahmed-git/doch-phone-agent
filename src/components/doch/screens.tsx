@@ -4,6 +4,7 @@
 // Setup, Calls, Brief, Contacts and Profile still use sample content.
 // The plan sheet and the call report use real data.
 
+import { ProviderNotice, useProviderStatus } from "./ProviderStatus";
 import { useEffect, useRef, useState } from "react";
 import { ChoiceField, PhoneField, SelectField, TextField, useValidation } from "./fields";
 import { Transcript } from "./LiveCall";
@@ -262,6 +263,7 @@ export function PlanSheet({
   callBusy: boolean;
 }) {
   const [busyNote, setBusyNote] = useState(false);
+  const provider = useProviderStatus();
   const errors = planErrors(plan);
   const phoneOk = !errors.phone;
   function makeTheCall() {
@@ -283,6 +285,7 @@ export function PlanSheet({
         <div className="grabber" />
         <h2>Here&apos;s the plan</h2>
         <div className="sheet-scroll">
+          <ProviderNotice status={provider} />
           <p className="section-label">THE CALL</p>
           <div className="list-section detail-list">
             <p>

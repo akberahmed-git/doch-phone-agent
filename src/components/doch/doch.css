@@ -415,3 +415,8 @@
 .brief-exit { position: absolute; z-index: 7; left: 16px; right: 16px; bottom: 86px; text-align: center; }
 .brief-exit .text-link { padding: 10px 16px; border-radius: 99px; background: rgb(242 242 247 / 92%); color: #55555a; font-size: 14px; backdrop-filter: blur(8px); }
 .brief-scroll { padding-bottom: 70px !important; }
+
+/* ElevenLabs outage note */
+.provider-notice { display: grid; gap: 4px; margin: 4px 0 12px; padding: 12px 14px; border-radius: 12px; background: #fff6e5; color: #5c4a1f; font-size: 14px; line-height: 1.4; }
+.provider-notice strong { color: #3d3013; font-size: 15px; }
+.provider-notice a { color: inherit; text-decoration: underline; }

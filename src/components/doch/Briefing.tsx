@@ -3,6 +3,7 @@
 // The New call screen: pick who to call, then brief Doch EN by voice, in English.
 // When the briefing ends, what Doch EN collected becomes the plan.
 
+import { ProviderNotice, useProviderStatus } from "./ProviderStatus";
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useEffect, useRef, useState } from "react";
 import type { BriefingResult } from "@/lib/briefing";
@@ -288,6 +289,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
               ? "Doch is speaking"
               : "Listening…";
   const busy = phase === "live" || phase === "connecting" || phase === "writing";
+  const provider = useProviderStatus();
 
   return (
     <Shell current="brief" navigate={navigate}>
@@ -307,6 +309,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
           </button>
         </div>
         <p className="supporting lookup">Don&apos;t know who to call? Look them up on Doctolib or Maps first, then add the number.</p>
+        <ProviderNotice status={provider} />
         <section className="voice-section">
           <p className="section-label">TELL DOCH WHAT IT&apos;S ABOUT</p>
           <button
@@ -328,7 +331,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
               {error}
             </p>
           )}
-          {phase === "connecting" && slow && <p className="supporting brief-hint">ElevenLabs is slow today. Hang on a few more seconds.</p>}
+          {phase === "connecting" && slow && !provider.degraded && <p className="supporting brief-hint">This is taking longer than usual. Hang on a few more seconds.</p>}
           {bubbles.length === 0 && phase !== "live" && phase !== "connecting" && (
             <p className="supporting brief-hint">Talk in English, like you would to a friend. Doch asks what it needs, then writes up the plan for you to check.</p>
           )}
