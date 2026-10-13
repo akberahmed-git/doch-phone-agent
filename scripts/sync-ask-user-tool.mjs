@@ -49,7 +49,12 @@ const tool_config = {
         },
         options: {
           type: "array",
-          description: "Up to three short likely answers in English, e.g. ['By the entrance', 'By the bins', 'Both']. Empty if none make sense.",
+          description:
+            "Always exactly three short answer choices in English, so the user can tap instead of speaking. " +
+            "For a choice question, the likely answers (e.g. ['By the entrance', 'By the bins', 'Both']). " +
+            "For an open question, three generic options that fit most people, not guesses about this user " +
+            "(e.g. 'Since when?' -> ['One day', 'One week', 'One month']; 'Which day?' -> ['Monday', 'Wednesday', 'Friday']). " +
+            "The user can still answer by voice.",
           items: { type: "string", description: "One short answer choice in English." },
         },
       },
