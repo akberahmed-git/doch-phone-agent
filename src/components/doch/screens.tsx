@@ -10,7 +10,7 @@ import { Transcript } from "./LiveCall";
 import { VerifyStep, useVerification } from "./VerifyStep";
 import { PROXY_OPTIONS, emailError, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, requiredError } from "./validation";
 import type { FinishedCall, Plan, Profile, QuestionItem, SampleReportKind } from "./types";
-import { BackButton, Icon, PageTitle, PrimaryButton, SheetFrame, Shell, StatusPill, formatTime, type MainScreen } from "./ui";
+import { BackButton, Icon, PageTitle, PrimaryButton, SheetFrame, Shell, StatusBar, StatusPill, formatTime, type MainScreen } from "./ui";
 
 /* ---------- Setup ---------- */
 
@@ -35,10 +35,7 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
 
   return (
     <div className="screen setup-screen">
-      <div className="status-bar">
-        <span>9:41</span>
-        <span className="status-icons">● ᯤ ▰</span>
-      </div>
+      <StatusBar />
       <main className="setup-content" ref={container}>
         <span className="wordmark setup-wordmark">Doch</span>
         <div className="step-dots" aria-label={`Step ${step} of 3`}>

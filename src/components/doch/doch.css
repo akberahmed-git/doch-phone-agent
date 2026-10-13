@@ -39,8 +39,9 @@
 }
 
 .screen { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--canvas); }
-.status-bar { height: 28px; padding: 8px 23px 0; display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; letter-spacing: .1px; }
-.status-icons { font-size: 9px; letter-spacing: 2px; }
+.status-bar { height: 28px; padding: 8px 24px 0 30px; display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600; letter-spacing: -.2px; }
+.status-icons { display: flex; align-items: center; gap: 6px; }
+.status-icons svg { display: block; }
 .brand-bar { height: 44px; padding: 6px 16px; }
 .wordmark { font-size: 22px; font-weight: 760; letter-spacing: -.7px; }
 .screen-scroll { height: calc(100% - 72px); overflow-y: auto; padding: 10px 16px 40px; scrollbar-width: none; }
