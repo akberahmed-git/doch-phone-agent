@@ -79,6 +79,7 @@ export function LiveCall({
   goBack,
   openReport,
   onAnswered,
+  hangUp,
   backToPlan,
 }: {
   state: LiveCallState;
@@ -86,6 +87,7 @@ export function LiveCall({
   goBack: () => void;
   openReport: () => void;
   onAnswered: (id: string, answer: string | null) => void;
+  hangUp: () => Promise<string | null>;
   backToPlan: () => void;
 }) {
   const ended = state.phase === "ended";
@@ -198,7 +200,7 @@ export function LiveCall({
           <PrimaryButton onClick={openReport}>See what happened</PrimaryButton>
         </div>
       ) : (
-        <p className="live-reassurance">Doch will ask you if it needs anything.</p>
+        <EndCallButton hangUp={hangUp} />
       )}
       {question && <QuestionSheet key={question.id} question={question} userName={userName} onClose={(answer) => onAnswered(question.id, answer)} />}
     </Shell>
@@ -393,6 +395,39 @@ function QuestionSheet({
         {error && <p className="answer-error">{error}</p>}
         <p className="answer-note">Doch will pass your answer on in German.</p>
       </section>
+    </div>
+  );
+}
+
+// Ending a real call can't be undone, so the first tap asks, the second hangs up.
+function EndCallButton({ hangUp }: { hangUp: () => Promise<string | null> }) {
+  const [step, setStep] = useState<"idle" | "confirm" | "ending">("idle");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (step !== "confirm") return;
+    const timer = window.setTimeout(() => setStep("idle"), 4000);
+    return () => window.clearTimeout(timer);
+  }, [step]);
+  async function tap() {
+    if (step === "idle") {
+      setError("");
+      setStep("confirm");
+      return;
+    }
+    if (step !== "confirm") return;
+    setStep("ending");
+    const problem = await hangUp();
+    if (problem) {
+      setError(problem);
+      setStep("idle");
+    }
+  }
+  return (
+    <div className="live-exit">
+      {error && <p className="action-error">{error}</p>}
+      <button className={`text-link ${step === "confirm" ? "confirm" : ""}`} type="button" onClick={tap} disabled={step === "ending"}>
+        {step === "confirm" ? "Tap again to hang up" : step === "ending" ? "Ending…" : "End call"}
+      </button>
     </div>
   );
 }

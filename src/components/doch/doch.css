@@ -426,3 +426,12 @@
 .brief-spinner { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid #e2e2e7; border-top-color: var(--ink); animation: doch-spin .8s linear infinite; }
 @keyframes doch-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .brief-spinner { animation-duration: 2.4s; } }
+
+/* End call, styled like End briefing */
+.live-exit { position: absolute; z-index: 4; left: 16px; right: 16px; bottom: 14px; display: grid; justify-items: center; gap: 8px; }
+.live-exit .text-link { padding: 10px 18px; border-radius: 99px; background: #fff; color: var(--ink); font-size: 14px; box-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 4px 14px rgb(0 0 0 / 8%); }
+.live-exit .text-link.confirm { background: #c4352b; color: #fff; }
+.live-exit .action-error { margin: 0; text-align: center; }
+/* Room for the pill, so captions stay above it */
+.live-screen .captions { padding-bottom: 76px; }
+.live-screen .latest-pill { bottom: 66px; }

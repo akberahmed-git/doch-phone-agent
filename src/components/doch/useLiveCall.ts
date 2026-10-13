@@ -126,6 +126,8 @@ export function useLiveCall() {
   const [state, setState] = useState<LiveCallState>(initialState);
   // Bumped on every new call, so an old call's polling loop knows to stop.
   const generation = useRef(0);
+  // The running call's ID, for End call.
+  const callIdRef = useRef<string | null>(null);
 
   const stopListening = useCallback(() => {
     generation.current += 1;
@@ -182,7 +184,10 @@ export function useLiveCall() {
           return;
         }
         setState((s) => (s.phase === "starting" ? { ...s, phase: "dialling" } : s));
-        if (data.callId) listen(data.callId);
+        if (data.callId) {
+          callIdRef.current = data.callId;
+          listen(data.callId);
+        }
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         setState((s) => ({ ...s, phase: "ended", endReason: "error", durationSec: 0, error: message }));
@@ -190,6 +195,23 @@ export function useLiveCall() {
     },
     [stopListening, listen],
   );
+
+  // The user tapped End call. Returns an error message, or null when Twilio hung up.
+  const hangUp = useCallback(async (): Promise<string | null> => {
+    const callId = callIdRef.current;
+    if (!callId) return "This call isn't running any more.";
+    try {
+      const res = await fetch("/api/proof/hangup", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ callId }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      return res.ok ? null : (data.error ?? "Couldn't end the call. Try again.");
+    } catch {
+      return "Couldn't end the call. Check your connection and try again.";
+    }
+  }, []);
 
   // The user answered (or the countdown ran out) on this device.
   const markAnswered = useCallback((id: string, answer: string | null) => {
@@ -211,5 +233,5 @@ export function useLiveCall() {
 
   useEffect(() => stopListening, [stopListening]);
 
-  return { state, start, markAnswered, clear };
+  return { state, start, markAnswered, clear, hangUp };
 }

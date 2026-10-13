@@ -97,7 +97,7 @@ export default function DochApp() {
   const [editOpen, setEditOpen] = useState<false | "plain" | "errors">(false);
   const [addOpen, setAddOpen] = useState(false);
   const [detail, setDetail] = useState<ContactInfo | null>(null);
-  const { state: call, start, markAnswered, clear } = useLiveCall();
+  const { state: call, start, markAnswered, clear, hangUp } = useLiveCall();
   const [now, setNow] = useState(() => Date.now());
   const savedCallFor = useRef<number | null>(null);
   const screenRef = useRef<Screen>(screen);
@@ -352,6 +352,7 @@ export default function DochApp() {
                 setScreen("report");
               }}
               onAnswered={markAnswered}
+              hangUp={hangUp}
               backToPlan={() => {
                 clear();
                 setScreen("brief");
