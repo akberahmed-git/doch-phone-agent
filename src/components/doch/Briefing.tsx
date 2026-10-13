@@ -134,6 +134,10 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
   }, [bubbles.length, field, typed.length]);
 
   async function start() {
+    if (!selected) {
+      setError("Pick who Doch should call first, or add their number.");
+      return;
+    }
     setError("");
     setBubbles([]);
     setTyped([]);
@@ -242,7 +246,10 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
         <PageTitle>Who should Doch call?</PageTitle>
         <div className="chip-scroll">
           {contacts.map((contact) => (
-            <button className={selected === contact.name ? "selected" : ""} type="button" disabled={busy} onClick={() => select(contact)} key={contact.name}>
+            <button className={selected === contact.name ? "selected" : ""} type="button" disabled={busy} onClick={() => {
+                select(contact);
+                setError("");
+              }} key={contact.name}>
               {contact.name}
             </button>
           ))}

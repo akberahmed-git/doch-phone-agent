@@ -221,7 +221,18 @@ export default function DochApp() {
     return () => window.clearTimeout(timer);
   }, [talkedCallId, summarise]);
 
-  const navigate = useCallback((next: MainScreen) => setScreen(next), []);
+  // A new call starts with nobody picked, so a contact from an earlier call can't carry over.
+  // (Opening a contact and tapping Call, or Call again on a report, keeps that contact.)
+  const navigate = useCallback((next: MainScreen) => {
+    if (next === "brief" && screenRef.current !== "brief") {
+      setPlan((p) => {
+        const fresh = { ...p, contactName: "", phone: "", germanName: "", connection: "" };
+        save("doch.plan.v2", fresh);
+        return fresh;
+      });
+    }
+    setScreen(next);
+  }, []);
 
   function updatePlan(next: Plan) {
     setPlan(next);
