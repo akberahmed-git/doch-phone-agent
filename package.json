@@ -9,7 +9,8 @@
     "lint": "eslint",
     "tool:sync": "node scripts/sync-ask-user-tool.mjs",
     "briefing:sync": "node scripts/sync-briefing-fields.mjs",
-    "input:sync": "node scripts/sync-input-tool.mjs"
+    "input:sync": "node scripts/sync-input-tool.mjs",
+    "goodbye:make": "node scripts/make-goodbye.mjs"
   },
   "dependencies": {
     "@elevenlabs/react": "1.15.2",

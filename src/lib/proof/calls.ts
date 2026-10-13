@@ -11,6 +11,7 @@ export type CallRow = {
   call_sid: string | null;
   variables: DynamicVariables;
   names: string[];
+  connected_at: string | null;
 };
 
 export async function createCall(c: { from: string; to: string; variables: DynamicVariables; names: string[] }): Promise<string> {

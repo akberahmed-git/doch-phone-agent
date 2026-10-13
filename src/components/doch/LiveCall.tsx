@@ -399,7 +399,8 @@ function QuestionSheet({
   );
 }
 
-// Ending a real call can't be undone, so the first tap asks, the second hangs up.
+// Ending a real call can't be undone, so the first tap asks. The second makes Doch say a polite
+// goodbye to the business, then hang up.
 function EndCallButton({ hangUp }: { hangUp: () => Promise<string | null> }) {
   const [step, setStep] = useState<"idle" | "confirm" | "ending">("idle");
   const [error, setError] = useState("");
@@ -426,7 +427,7 @@ function EndCallButton({ hangUp }: { hangUp: () => Promise<string | null> }) {
     <div className="live-exit">
       {error && <p className="action-error">{error}</p>}
       <button className={`text-link ${step === "confirm" ? "confirm" : ""}`} type="button" onClick={tap} disabled={step === "ending"}>
-        {step === "confirm" ? "Tap again to hang up" : step === "ending" ? "Ending…" : "End call"}
+        {step === "confirm" ? "Tap again to hang up" : step === "ending" ? "Doch is saying goodbye…" : "End call"}
       </button>
     </div>
   );
