@@ -37,7 +37,7 @@ const tool_config = {
     // Filled in by ElevenLabs from the call's dynamic variables, so we know whose screen to ask.
     query_params_schema: {
       properties: {
-        call_id: { type: "string", description: "The ID of this call.", dynamic_variable: "call_id" },
+call_id: { type: "string", dynamic_variable: "call_id" },
       },
       required: ["call_id"],
     },
