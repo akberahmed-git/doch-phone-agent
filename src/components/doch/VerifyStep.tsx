@@ -147,7 +147,7 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
               ? FAIL_COPY[reason].body
               : countingDown
                 ? `We'll call you in ${secondsLeft} ${secondsLeft === 1 ? "second" : "seconds"}. Remember this code, you'll type it on your keypad.`
-                : `We're calling ${formatPhone(mobile)}. Answer, tap Keypad and type ${pretty}.`}
+                : `We're calling ${formatPhone(mobile)}. Answer, tap Keypad and type the code below.`}
         </p>
       </div>
 
