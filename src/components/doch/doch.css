@@ -351,7 +351,7 @@
 .setup-step { flex: 1; display: flex; flex-direction: column; }
 .setup-step .eyebrow { margin: 0 0 7px; }
 .setup-step .form-section { margin-top: 34px; background: var(--canvas); }
-.setup-step .supporting { margin: 13px 5px 0; }
+.setup-step .supporting { margin: 13px 5px 24px; }
 .setup-step .primary-button { margin-top: auto; }
 .intro { margin-top: 12px; color: var(--muted); font-size: 17px; line-height: 1.4; }
 .code-row { margin-top: 38px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
@@ -423,7 +423,7 @@
 .brief-exit .text-link { padding: 10px 18px; border-radius: 99px; background: #fff; color: var(--ink); font-size: 14px; box-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 4px 14px rgb(0 0 0 / 8%); }
 /* Room under the last message for the End briefing pill, so text always sits above it.
    scroll-padding makes "scroll to the newest message" stop above the pill too. */
-.brief-scroll { padding-bottom: 84px !important; scroll-padding-bottom: 72px; }
+.brief-scroll { padding-bottom: 132px !important; scroll-padding-bottom: 120px; }
 
 
 /* While Doch EN's notes become the plan */
