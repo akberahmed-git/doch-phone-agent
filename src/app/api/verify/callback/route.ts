@@ -1,7 +1,7 @@
 // Twilio calls this when the verification call ends: VerificationStatus is "success" or "failed".
 
 import { callbackToken } from "@/lib/proof/config";
-import { setState } from "@/lib/verify";
+import { markVerified, setState } from "@/lib/verify";
 
 export async function POST(request: Request) {
   const url = new URL(request.url);
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   const result = String(form.get("VerificationStatus") ?? "");
   const callStatus = String(form.get("CallStatus") ?? "");
   if (result === "success") {
-    await setState(phone, { status: "verified" });
+    await markVerified(phone);
   } else {
     // If we know the call never connected, they missed it. Otherwise the code wasn't confirmed.
     const missed = ["no-answer", "busy", "failed", "canceled"].includes(callStatus);

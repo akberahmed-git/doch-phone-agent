@@ -104,6 +104,7 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
                       email: email.trim(),
                       mobile,
                       verified: true,
+                      callerPass: verify.pass || profile.callerPass,
                       address: { street: street.trim(), part: part.trim(), floor: floor.trim(), postcode, city: city.trim() },
                     }))}>Done</PrimaryButton>
             </div>

@@ -2,6 +2,7 @@
 // Twilio calls the number (in English) and the user types the code shown in the app.
 // Twilio then tells /api/verify/callback whether it worked. State lives in Supabase.
 
+import { randomInt } from "node:crypto";
 import { check, db } from "@/lib/db";
 
 export type VerifyState =
@@ -51,4 +52,24 @@ export async function allowAttempt(phone: string): Promise<boolean> {
   if ((count ?? 0) >= MAX_ATTEMPTS_PER_HOUR) return false;
   check(await db().from("verification_attempts").insert({ phone }), "save attempt");
   return true;
+}
+
+// Marks the number verified but keeps its code, so only the browser that knows the code
+// can collect the caller pass afterwards.
+export async function markVerified(phone: string) {
+  const updated = check(
+    await db().from("verifications").update({ status: "verified", reason: null }).eq("phone", phone).select("phone"),
+    "mark verified",
+  ) as Array<{ phone: string }>;
+  if (!updated.length) await setState(phone, { status: "verified" });
+}
+
+// The code of the latest attempt, if any. Server only: never sent to anyone who didn't start it.
+export async function getCode(phone: string): Promise<string | null> {
+  const row = check(await db().from("verifications").select("code").eq("phone", phone).maybeSingle(), "read code") as { code: string | null } | null;
+  return row?.code ?? null;
+}
+
+export function newCode(): string {
+  return String(randomInt(0, 1_000_000)).padStart(6, "0");
 }

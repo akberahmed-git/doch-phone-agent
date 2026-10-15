@@ -16,6 +16,7 @@ export function useVerification(mobile: string) {
   const [already, setAlready] = useState(false);
   const [reason, setReason] = useState<FailReason | null>(null);
   const [startError, setStartError] = useState("");
+  const [pass, setPass] = useState("");
   const busy = useRef(false);
   const phaseRef = useRef<Phase>("idle");
   useEffect(() => {
@@ -30,6 +31,7 @@ export function useVerification(mobile: string) {
     const fallback: Phase = phaseRef.current === "failed" ? "failed" : "idle";
     setStartError("");
     setCode("");
+    setPass("");
     setPhase("starting");
     try {
       const res = await fetch("/api/verify/start", {
@@ -64,6 +66,7 @@ export function useVerification(mobile: string) {
   const reset = useCallback(() => {
     setPhase("idle");
     setCode("");
+    setPass("");
     setReason(null);
     setStartError("");
   }, []);
@@ -73,9 +76,12 @@ export function useVerification(mobile: string) {
     if (phase !== "calling") return;
     const timer = window.setInterval(async () => {
       try {
-        const res = await fetch(`/api/verify/status?phone=${encodeURIComponent(mobile)}`, { cache: "no-store" });
-        const data = (await res.json()) as { status: string; reason?: FailReason };
-        if (data.status === "verified") setPhase("verified");
+        const res = await fetch(`/api/verify/status?phone=${encodeURIComponent(mobile)}&code=${encodeURIComponent(code)}`, { cache: "no-store" });
+        const data = (await res.json()) as { status: string; reason?: FailReason; pass?: string };
+        if (data.status === "verified") {
+          setPass(data.pass ?? "");
+          setPhase("verified");
+        }
         else if (data.status === "failed") {
           setReason(data.reason ?? "not-confirmed");
           setPhase("failed");
@@ -85,9 +91,9 @@ export function useVerification(mobile: string) {
       }
     }, 2000);
     return () => window.clearInterval(timer);
-  }, [phase, mobile]);
+  }, [phase, mobile, code]);
 
-  return { phase, code, already, reason, startError, start, reset };
+  return { phase, code, already, reason, startError, pass, start, reset };
 }
 
 export type Verification = ReturnType<typeof useVerification>;
@@ -139,7 +145,7 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
             <span className="pulse-dot" />
             Waiting for the call to finish
           </div>
-          <p className="supporting verify-note">The call is an automated message in English from our phone provider, Twilio. It only checks the number is yours.</p>
+          <p className="supporting verify-note">The call is a short automated message in English. It only checks the number is yours.</p>
         </>
       )}
 

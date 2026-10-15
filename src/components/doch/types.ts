@@ -19,7 +19,8 @@ export type Plan = {
 };
 
 export type Address = { street: string; part: string; floor: string; postcode: string; city: string };
-export type Profile = { fullName: string; email: string; mobile: string; verified: boolean; address: Address };
+// callerPass: signed by the server when this browser verified the number. Needed to place calls.
+export type Profile = { fullName: string; email: string; mobile: string; verified: boolean; callerPass?: string; address: Address };
 
 export type LineItem = {
   kind: "line";
