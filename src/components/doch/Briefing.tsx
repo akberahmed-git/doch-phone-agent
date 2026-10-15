@@ -295,6 +295,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
     <Shell current="brief" navigate={navigate}>
       <main className="screen-scroll brief-scroll">
         <PageTitle>Who should Doch call?</PageTitle>
+        <p className="page-intro">Don&apos;t know who to call? Look them up on Doctolib or Maps first, then add the number.</p>
         {/* Only people this user has called before, so a new user starts with an empty list. */}
         {contacts.length > 0 && (
           <div className="chip-scroll">
@@ -311,7 +312,6 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
         <button className="new-contact-button" type="button" disabled={busy} onClick={openAdd}>
           + New contact
         </button>
-        <p className="supporting lookup">Don&apos;t know who to call? Look them up on Doctolib or Maps first, then add the number.</p>
         <section className="voice-section">
           <h2 className="voice-title">Tell Doch what it&apos;s about</h2>
           {bubbles.length === 0 && phase !== "live" && phase !== "connecting" && (
