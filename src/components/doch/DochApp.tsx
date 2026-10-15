@@ -160,6 +160,7 @@ export default function DochApp() {
     const record: FinishedCall = {
       id,
       plan: call.plan,
+      ...(call.callId ? { callId: call.callId } : {}),
       endReason: call.endReason ?? "completed",
       durationSec: call.durationSec ?? 0,
       error: call.error,
@@ -219,6 +220,7 @@ export default function DochApp() {
             today: new Date().toDateString(),
             // Lets the server find this call's transcript in ElevenLabs.
             startedAt: Number(saved.id),
+            callId: saved.callId,
             lines: lines.map((l) => (l.kind === "line" ? { speaker: l.speaker, german: l.german, english: l.english } : null)).filter(Boolean),
             answers: saved.timeline
               .filter((i) => i.kind === "question")

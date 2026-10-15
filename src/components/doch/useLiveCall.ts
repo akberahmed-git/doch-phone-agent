@@ -11,6 +11,7 @@ import type { Address, EndReason, LineItem, LiveCallState, Plan, TimelineItem } 
 const initialState: LiveCallState = {
   phase: "idle",
   plan: null,
+  callId: null,
   startedAt: null,
   answeredAt: null,
   durationSec: null,
@@ -192,7 +193,7 @@ export function useLiveCall() {
           setState((s) => ({ ...s, phase: "ended", endReason: "error", durationSec: 0, error: data.error ?? "Couldn't start the call." }));
           return;
         }
-        setState((s) => (s.phase === "starting" ? { ...s, phase: "dialling" } : s));
+        setState((s) => ({ ...(s.phase === "starting" ? { ...s, phase: "dialling" as const } : s), callId: data.callId ?? null }));
         if (data.callId) {
           callIdRef.current = data.callId;
           listen(data.callId);

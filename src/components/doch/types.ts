@@ -52,6 +52,8 @@ export type EndReason = "completed" | "no-answer" | "busy" | "failed" | "cancell
 export type LiveCallState = {
   phase: CallPhase;
   plan: Plan | null;
+  // Our own call ID. Doch DE gets it as the call_id variable, so the report can find its transcript.
+  callId: string | null;
   startedAt: number | null;
   answeredAt: number | null;
   durationSec: number | null;
@@ -69,6 +71,7 @@ export type FinishedCall = {
   error: string | null;
   timeline: TimelineItem[];
   finishedAt: number;
+  callId?: string;
   summaryState?: "pending" | "done" | "failed";
   summary?: CallSummary;
   // ElevenLabs' own record of the call, more complete than the live captions.

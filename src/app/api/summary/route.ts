@@ -4,13 +4,16 @@ import { callTranscript } from "@/lib/call-transcript";
 import { toEnglishMany } from "@/lib/proof/translate";
 import { summarise, type SummaryInput } from "@/lib/summary";
 
+// Waiting for ElevenLabs (up to 30 s) plus writing the summary.
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as (SummaryInput & { startedAt?: number }) | null;
+  const body = (await request.json().catch(() => null)) as (SummaryInput & { startedAt?: number; callId?: string }) | null;
   if (!body) return Response.json({ error: "Nothing to summarise yet." }, { status: 400 });
 
   // First choice: ElevenLabs' own transcript of the call. If it isn't available in time
   // (no start time, or ElevenLabs is slow), fall back to our live captions.
-  const record = typeof body.startedAt === "number" ? await callTranscript(body.startedAt) : null;
+  const record = typeof body.startedAt === "number" ? await callTranscript(body.startedAt, typeof body.callId === "string" ? body.callId : undefined) : null;
   const captions = Array.isArray(body.lines) ? body.lines : [];
   if (!record && captions.length === 0) {
     return Response.json({ error: "Nothing to summarise yet." }, { status: 400 });
@@ -40,7 +43,7 @@ export async function POST(request: Request) {
     });
     const english = await englishPromise;
     const transcript = record?.map((l, i) => ({ speaker: l.speaker, text: l.text, english: english[i] && english[i] !== l.text ? english[i] : undefined }));
-    return Response.json({ summary, transcript });
+    return Response.json({ summary, transcript, source: record ? "elevenlabs" : "captions" });
   } catch (err) {
     console.error("[summary]", err instanceof Error ? err.message : err);
     return Response.json({ error: "Couldn't write the summary." }, { status: 502 });
