@@ -11,6 +11,7 @@ import { createCall, setCallSid } from "@/lib/proof/calls";
 import { publishSafe } from "@/lib/proof/captions";
 import { callbackToken, isGermanNumber, publicBaseUrl, requireEnv } from "@/lib/proof/config";
 import { translator } from "@/lib/proof/translate";
+import { checkPass } from "@/lib/callerPass";
 import { isVerifiedCallerId } from "@/lib/twilio";
 
 type Body = {
@@ -24,6 +25,8 @@ type Body = {
   proxyReason?: string;
   // The user's own verified number. Required: Doch never calls from a shared number.
   callerId?: string;
+  // Signed when this browser verified callerId. Without it, nobody can borrow a verified number.
+  callerPass?: string;
 };
 
 function xmlAttr(value: string): string {
@@ -76,6 +79,12 @@ export async function POST(request: Request) {
       return Response.json(
         { error: "Your number isn't verified yet. Go to Profile, tap your mobile number, and answer the call." },
         { status: 400 },
+      );
+    }
+    if (!checkPass(from, body.callerPass)) {
+      return Response.json(
+        { error: "Please confirm your number again. Go to Profile, tap your mobile number, and answer the call." },
+        { status: 403 },
       );
     }
     const blocked = await callBlockedReason(from);

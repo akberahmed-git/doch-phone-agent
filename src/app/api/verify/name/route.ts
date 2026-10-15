@@ -4,19 +4,19 @@
 // Best effort: if anything fails, setup carries on and the entry keeps its old name.
 
 import { twilio } from "@/lib/twilio";
-import { getState } from "@/lib/verify";
+import { checkPass } from "@/lib/callerPass";
 
 type CallerId = { sid: string; phone_number: string; friendly_name: string };
 
 export async function POST(request: Request) {
   try {
-    const { phone, name } = (await request.json().catch(() => ({}))) as { phone?: string; name?: string };
+    const { phone, name, pass } = (await request.json().catch(() => ({}))) as { phone?: string; name?: string; pass?: string };
     const number = (phone ?? "").replace(/[^\d+]/g, "");
     const clean = (name ?? "").replace(/\s+/g, " ").trim();
     if (!/^\+\d{8,15}$/.test(number) || !clean) return Response.json({ renamed: false }, { status: 400 });
 
-    // Only numbers that went through setup in the app.
-    if ((await getState(number))?.status !== "verified") return Response.json({ renamed: false });
+    // Only the browser that verified this number can label it.
+    if (!checkPass(number, pass)) return Response.json({ renamed: false }, { status: 403 });
 
     const { ok, data } = await twilio<{ outgoing_caller_ids?: CallerId[] }>(`/OutgoingCallerIds.json?PhoneNumber=${encodeURIComponent(number)}`);
     const entry = ok ? data.outgoing_caller_ids?.find((c) => c.phone_number === number) : undefined;

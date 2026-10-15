@@ -310,7 +310,7 @@ export default function DochApp() {
                   fetch("/api/verify/name", {
                     method: "POST",
                     headers: { "content-type": "application/json" },
-                    body: JSON.stringify({ phone: p.mobile, name: p.fullName }),
+                    body: JSON.stringify({ phone: p.mobile, name: p.fullName, pass: p.callerPass }),
                   }).catch(() => {});
                 }
                 setScreen("calls");

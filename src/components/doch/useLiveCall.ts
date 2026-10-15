@@ -156,7 +156,7 @@ export function useLiveCall() {
   }, []);
 
   const start = useCallback(
-    async (plan: Plan, userName: string, callerId: string | undefined, profile: { email: string; mobile: string; verified: boolean; address: Address }) => {
+    async (plan: Plan, userName: string, callerId: string | undefined, profile: { email: string; mobile: string; verified: boolean; callerPass?: string; address: Address }) => {
       stopListening();
       setState({ ...initialState, phase: "starting", plan, startedAt: Date.now() });
       try {
@@ -176,6 +176,7 @@ export function useLiveCall() {
                 : plan.times,
             proxyReason: proxyReasonFor(plan),
             callerId,
+            callerPass: profile.callerPass,
           }),
         });
         const data = (await res.json().catch(() => ({}))) as { error?: string; callId?: string };
