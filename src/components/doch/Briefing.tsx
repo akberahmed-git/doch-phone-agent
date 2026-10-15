@@ -295,22 +295,28 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
     <Shell current="brief" navigate={navigate}>
       <main className="screen-scroll brief-scroll">
         <PageTitle>Who should Doch call?</PageTitle>
-        <div className="chip-scroll">
-          {contacts.map((contact) => (
-            <button className={selected === contact.name ? "selected" : ""} type="button" disabled={busy} onClick={() => {
-                select(contact);
-                setError("");
-              }} key={contact.name}>
-              {contact.name}
-            </button>
-          ))}
-          <button type="button" disabled={busy} onClick={openAdd}>
-            + Number
-          </button>
-        </div>
+        {/* Only people this user has called before, so a new user starts with an empty list. */}
+        {contacts.length > 0 && (
+          <div className="chip-scroll">
+            {contacts.map((contact) => (
+              <button className={selected === contact.name ? "selected" : ""} type="button" disabled={busy} onClick={() => {
+                  select(contact);
+                  setError("");
+                }} key={contact.name}>
+                {contact.name}
+              </button>
+            ))}
+          </div>
+        )}
+        <button className="new-contact-button" type="button" disabled={busy} onClick={openAdd}>
+          + New contact
+        </button>
         <p className="supporting lookup">Don&apos;t know who to call? Look them up on Doctolib or Maps first, then add the number.</p>
         <section className="voice-section">
-          <p className="section-label">TELL DOCH WHAT IT&apos;S ABOUT</p>
+          <h2 className="voice-title">Tell Doch what it&apos;s about</h2>
+          {bubbles.length === 0 && phase !== "live" && phase !== "connecting" && (
+            <p className="voice-intro">Talk in English, like you would to a friend. Doch asks what it needs, then writes up the plan for you to check.</p>
+          )}
           <button
             className={`voice-orb ${orbClass}`}
             type="button"
@@ -332,9 +338,6 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
             </p>
           )}
           {phase === "connecting" && slow && <p className="supporting brief-hint">This is taking longer than usual. Hang on a few more seconds.</p>}
-          {bubbles.length === 0 && phase !== "live" && phase !== "connecting" && (
-            <p className="supporting brief-hint">Talk in English, like you would to a friend. Doch asks what it needs, then writes up the plan for you to check.</p>
-          )}
           <div className="brief-chat">
             {bubbles.map((b, index) => (
               <div className={`brief-message ${b.role === "you" ? "you" : ""}`} key={index}>
