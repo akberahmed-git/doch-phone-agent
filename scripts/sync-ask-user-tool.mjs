@@ -30,7 +30,9 @@ const tool_config = {
     "answer choices and can also answer by voice. Returns their answer in English.",
   response_timeout_secs: 30,
   pre_tool_speech: "force",
-  interruption_mode: "allow",
+  // The business can't interrupt the wait: in the 15 Oct pilot, talking over the hold made Doch
+  // drop the user's answer and ask again.
+  interruption_mode: "disable_during_tool",
   api_schema: {
     url: `${base}/api/proof/ask?token=${encodeURIComponent(token)}`,
     method: "POST",

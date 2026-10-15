@@ -3,7 +3,7 @@
   "connection": "The user's existing connection to the business in a few words, e.g. 'Tenant at Beispielstraße 12', 'Patient', 'Customer since 2023'. Empty if this is the first contact or it wasn't discussed.",
   "cleared_details": "Every personal detail the user agreed Doch may share, with the values the user gave, comma separated, e.g. 'Name, address: Beispielstraße 12, 13347 Berlin, email'. Never include a detail the user refused. Empty if none.",
   "extra_facts": "Other facts the user gave for the call, including answers to just-in-case questions, semicolon separated, e.g. 'Broken since last week; reported before on 1 Oct, ticket 123; neighbour has a spare key'. Only what the user said. Empty if none.",
-  "available_times": "The days and times the user can do, Monday to Friday between 8:00 and 18:00 only, in plain English, e.g. 'Weekday mornings 8 to 12, this week or next'. Empty if the call doesn't involve an appointment or the user gave no times.",
+  "available_times": "The days and times the user can do, Monday to Friday between 8:00 and 18:00 only, in plain English, always with real dates as Doch read them back in the plan, e.g. 'Tue 20 Oct 16:00 to 18:00; Wed 21 Oct 12:00 to 16:00'. Never relative words like 'this week' or 'Tuesday' without a date, and never a day the user or Doch said has already passed. Empty if the call doesn't involve an appointment or the user gave no times.",
   "if_not_possible": "What the user wants if the business can't do their times: exactly 'check' if Doch should ask the user first, or 'earliest' if Doch may take the earliest slot offered. Empty if not discussed.",
   "proxy_reason": "Why the user isn't making the call themselves, in one short English sentence, only if the user said it. Empty otherwise."
 }
