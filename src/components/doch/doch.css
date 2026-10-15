@@ -366,7 +366,9 @@
 
 /* On a phone: full screen, no frame, no fake status bar */
 @media (max-width: 470px) {
-  .doch-root { background: var(--canvas); }
+  /* Exactly the visible screen. 100vh on iPhone is taller (it ignores the browser bars), which let the page scroll and show empty space below. */
+  .doch-root { background: var(--canvas); height: 100dvh; min-height: 0; overflow: hidden; }
+  html:has(.doch-root), body:has(.doch-root) { height: 100%; overflow: hidden; overscroll-behavior: none; }
   .prototype-canvas { min-height: 100dvh; padding: 0; display: block; }
   .phone-frame { width: 100%; max-width: 470px; height: 100dvh; margin: 0 auto; border: 0; border-radius: 0; box-shadow: none; }
   .status-bar { height: max(12px, env(safe-area-inset-top)); padding: 0; }
