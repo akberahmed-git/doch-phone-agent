@@ -45,7 +45,7 @@ const defaultPlan: Plan = {
   goal: "Report a broken light in the courtyard and book a time for the repair.",
   facts: "Name, address: Beispielstraße 12, 13347 Berlin",
   times: "Weekday mornings 8 to 12, this week or next",
-  proxyChoice: "none",
+  proxyChoice: "german",
   proxyOther: "",
   ifNotPossible: "check",
 };
@@ -61,7 +61,9 @@ function planFromBriefing(plan: Plan, f: BriefingResult, typed: TypedDetail[]): 
     facts: [f.cleared_details, f.extra_facts, ...typed.map((t) => `${t.label}: ${t.value}`)].filter(Boolean).join("; "),
     times: f.available_times ?? "",
     ifNotPossible: f.if_not_possible?.toLowerCase().includes("earliest") ? "earliest" : "check",
-    proxyChoice: f.proxy_reason ? "other" : "none",
+    // Default to the reason that fits nearly everyone who uses Doch. With no reason at all,
+    // Doch had nothing to say when Bisma asked why Akber wasn't calling (15 Oct pilot).
+    proxyChoice: f.proxy_reason ? "other" : "german",
     proxyOther: f.proxy_reason ?? "",
   };
 }
