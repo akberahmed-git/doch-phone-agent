@@ -95,7 +95,7 @@ export default function DochApp() {
   const [screen, setScreen] = useState<Screen>("setup");
   const [profile, setProfile] = useState<Profile>(defaultProfile);
   const [plan, setPlan] = useState<Plan>(defaultPlan);
-  const [contacts, setContacts] = useState<ContactInfo[]>(sampleContacts);
+  const [contacts, setContacts] = useState<ContactInfo[]>([]);
   const [showSamples, setShowSamples] = useState(false);
   const [calls, setCalls] = useState<FinishedCall[]>([]);
   const [reportCallId, setReportCallId] = useState<string | null>(null);
@@ -119,7 +119,8 @@ export default function DochApp() {
     setProfile(load("doch.profile", defaultProfile));
     // v2: plan fields switched from German to English, so older saved plans are dropped.
     setPlan(load("doch.plan.v2", defaultPlan));
-    setContacts([...sampleContacts, ...load<{ list: ContactInfo[] }>("doch.contacts", { list: [] }).list]);
+    // Only this browser's own contacts. The sample ones show on Contacts only with "Show sample calls" on.
+    setContacts(load<{ list: ContactInfo[] }>("doch.contacts", { list: [] }).list.filter((c) => !c.sample));
     setShowSamples(load<{ on: boolean }>("doch.samples", { on: false }).on);
     // A summary still "pending" from a closed tab will never arrive: offer Try again instead.
     setCalls(load<{ list: FinishedCall[] }>("doch.calls", { list: [] }).list.map((c) => (c.summaryState === "pending" ? { ...c, summaryState: "failed" } : c)));
@@ -300,6 +301,21 @@ export default function DochApp() {
 
   if (!ready) return <div className="doch-root" />;
 
+  // New call shows only people this user has called before, newest first, plus whoever is
+  // picked right now (e.g. a contact just added). A new user sees none, only New contact.
+  const calledContacts: ContactInfo[] = [];
+  for (const c of calls) {
+    const name = c.plan.contactName;
+    if (!name || calledContacts.some((x) => x.name === name)) continue;
+    const saved = contacts.find((x) => x.name === name);
+    calledContacts.push(saved ?? { name, phone: c.plan.phone, group: "Other", connection: c.plan.connection, german: c.plan.germanName || name });
+  }
+  if (plan.contactName && !calledContacts.some((x) => x.name === plan.contactName)) {
+    const saved = contacts.find((x) => x.name === plan.contactName);
+    calledContacts.unshift(saved ?? { name: plan.contactName, phone: plan.phone, group: "Other", connection: plan.connection, german: plan.germanName || plan.contactName });
+  }
+  const contactsList = showSamples ? [...sampleContacts.filter((s) => !contacts.some((c) => c.name === s.name)), ...contacts] : contacts;
+
   const reportCall = calls.find((c) => c.id === reportCallId) ?? null;
   const activeQuestion = call.activeQuestionId !== null;
 
@@ -345,7 +361,7 @@ export default function DochApp() {
           )}
           {screen === "brief" && (
             <Brief
-              contacts={contacts}
+              contacts={calledContacts}
               selected={plan.contactName}
               select={selectContact}
               navigate={navigate}
@@ -383,7 +399,7 @@ export default function DochApp() {
           )}
           {screen === "report" && sampleKind && <SampleReport kind={sampleKind} done={finishReport} again={() => callAgain()} />}
           {screen === "report" && !sampleKind && reportCall && <CallReport call={reportCall} done={finishReport} again={() => callAgain(reportCall.plan)} retrySummary={() => void summarise(reportCall.id)} />}
-          {screen === "contacts" && <Contacts contacts={contacts} navigate={navigate} openAdd={() => setAddOpen(true)} openDetail={setDetail} />}
+          {screen === "contacts" && <Contacts contacts={contactsList} navigate={navigate} openAdd={() => setAddOpen(true)} openDetail={setDetail} />}
           {screen === "profile" && (
             <ProfileScreen
               profile={profile}

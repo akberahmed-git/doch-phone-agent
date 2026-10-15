@@ -805,6 +805,13 @@ export function Contacts({ contacts, navigate, openAdd, openDetail }: { contacts
         >
           Contacts
         </PageTitle>
+        {contacts.length === 0 && (
+          <div className="calls-empty">
+            <h2>No contacts yet</h2>
+            <p>People you add or call show up here.</p>
+            <PrimaryButton onClick={openAdd}>+ New contact</PrimaryButton>
+          </div>
+        )}
         {["Home", "Health", "Other"].map((group) => {
           const inGroup = contacts.filter((contact) => contact.group === group);
           if (inGroup.length === 0) return null;
