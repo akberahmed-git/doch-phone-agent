@@ -23,6 +23,8 @@ type Body = {
   clearedDetails?: string;
   availableTimes?: string;
   proxyReason?: string;
+  // What Doch must never mention, e.g. a surprise. Empty is fine.
+  secrets?: string;
   // The user's own verified number. Required: Doch never calls from a shared number.
   callerId?: string;
   // Signed when this browser verified callerId. Without it, nobody can borrow a verified number.
@@ -98,6 +100,7 @@ export async function POST(request: Request) {
       cleared_details: body.clearedDetails?.trim() || "Name",
       available_times: body.availableTimes?.trim() || "Montag bis Freitag, 9 bis 17 Uhr",
       proxy_reason: body.proxyReason?.trim() || "",
+      secrets: body.secrets?.trim() || "",
     };
 
     // Proper nouns for this call, so the transcriber and the translator spell them right.

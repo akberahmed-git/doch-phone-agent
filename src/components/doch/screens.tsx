@@ -325,7 +325,7 @@ export function PlanSheet({
             </p>
             <p>
               <span>Your connection</span>
-              <strong>{plan.connection || "First contact"}</strong>
+              <strong>{plan.connection || (plan.personal ? "Someone you know" : "First contact")}</strong>
             </p>
             <p>
               <span>Reason</span>
@@ -343,7 +343,13 @@ export function PlanSheet({
               <span>If they ask why you&apos;re not calling</span>
               <strong>{proxyLabelFor(plan)}</strong>
             </p>
-            <p className="full-note">Never outside Mon to Fri, 8:00 to 18:00.</p>
+            {plan.secrets && (
+              <p>
+                <span>Won&apos;t mention</span>
+                <strong>{plan.secrets}</strong>
+              </p>
+            )}
+            {!plan.personal && <p className="full-note">Never outside Mon to Fri, 8:00 to 18:00.</p>}
           </div>
           <p className="section-label">WHAT DOCH WILL SAY FIRST</p>
           <div className="list-section opening-copy">
@@ -411,7 +417,21 @@ export function EditPlanSheet({ plan, close, save, showErrors }: { plan: Plan; c
             error={v.show("germanName") ? errors.germanName : null}
             onBlur={v.blur("germanName")}
           />
-          <TextField label="Your connection (optional)" value={draft.connection} onChange={set("connection")} placeholder="Tenant at …, Patient, Customer" hint="Leave empty if it's the first contact." />
+          <div className="field choice-field" role="radiogroup" aria-label="Who you're calling">
+            <span className="field-label">Who you&apos;re calling</span>
+            {(
+              [
+                [false, "A business"],
+                [true, "Someone I know"],
+              ] as const
+            ).map(([value, text]) => (
+              <label className="radio-row" key={text}>
+                <input type="radio" name="contact-kind" checked={draft.personal === value} onChange={() => setDraft((d) => ({ ...d, personal: value }))} />
+                <span>{text}</span>
+              </label>
+            ))}
+          </div>
+          <TextField label="Your connection (optional)" value={draft.connection} onChange={set("connection")} placeholder={draft.personal ? "Husband, Friend, Sister" : "Tenant at …, Patient, Customer"} hint="Leave empty if it's the first contact." />
           <TextField
             label="What the call is about"
             value={draft.goal}
@@ -424,6 +444,7 @@ export function EditPlanSheet({ plan, close, save, showErrors }: { plan: Plan; c
           />
           <TextField label="What Doch may share (optional)" value={draft.facts} onChange={set("facts")} multiline placeholder="Name, address: …, email: …" hint="Empty means only your name." />
           <TextField label="Times you can do (optional)" value={draft.times} onChange={set("times")} placeholder="Weekday mornings 8 to 12" hint="Empty means Doch checks any time with you." />
+          <TextField label="Doch won't mention (optional)" value={draft.secrets} onChange={set("secrets")} placeholder="The surprise" hint="Doch never says or hints at this on the call." />
           <div className="field choice-field" role="radiogroup" aria-label="If they can't do your times">
             <span className="field-label">If they can&apos;t do your times</span>
             {(

@@ -171,13 +171,17 @@ export function useLiveCall() {
             to: plan.phone.replace(/[\s()/-]/g, ""),
             userName,
             businessName: plan.germanName || plan.contactName,
-            relationship: plan.connection,
+            // Doch DE reads the "personal:" prefix and switches to its personal-call rules.
+            relationship: plan.personal ? `personal: ${plan.connection.trim() || "someone the user knows"}` : plan.connection,
             callGoal: plan.goal,
             clearedDetails: factsWithProfile(plan.facts, profile),
             availableTimes:
               plan.ifNotPossible === "earliest" && plan.times
-                ? `${plan.times}. If they can't do these times, the earliest slot they offer is fine (Monday to Friday, 8:00 to 18:00).`
+                ? plan.personal
+                  ? `${plan.times}. If they suggest something different, that's fine too.`
+                  : `${plan.times}. If they can't do these times, the earliest slot they offer is fine (Monday to Friday, 8:00 to 18:00).`
                 : plan.times,
+            secrets: plan.secrets,
             proxyReason: proxyReasonFor(plan),
             callerId,
             callerPass: profile.callerPass,

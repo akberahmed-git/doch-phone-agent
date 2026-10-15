@@ -42,7 +42,9 @@ const defaultPlan: Plan = {
   phone: "",
   germanName: "der Hausverwaltung Müller",
   connection: "Tenant at Beispielstraße 12",
+  personal: false,
   goal: "Report a broken light in the courtyard and book a time for the repair.",
+  secrets: "",
   facts: "Name, address: Beispielstraße 12, 13347 Berlin",
   times: "Weekday mornings 8 to 12, this week or next",
   proxyChoice: "german",
@@ -57,6 +59,9 @@ function planFromBriefing(plan: Plan, f: BriefingResult, typed: TypedDetail[]): 
     ...plan,
     goal: f.call_goal ?? "",
     connection: f.connection ?? plan.connection,
+    // Someone the user knows: no office hours, first name only, no "tenant/patient" line (15 Oct lunch call).
+    personal: f.contact_kind ? f.contact_kind.toLowerCase().includes("personal") : plan.personal,
+    secrets: f.secrets ?? "",
     // Numbers the user typed on screen go straight in, never through the conversation.
     facts: [f.cleared_details, f.extra_facts, ...typed.map((t) => `${t.label}: ${t.value}`)].filter(Boolean).join("; "),
     times: f.available_times ?? "",
@@ -245,7 +250,7 @@ export default function DochApp() {
   const navigate = useCallback((next: MainScreen) => {
     if (next === "brief" && screenRef.current !== "brief") {
       setPlan((p) => {
-        const fresh = { ...p, contactName: "", phone: "", germanName: "", connection: "" };
+        const fresh = { ...p, contactName: "", phone: "", germanName: "", connection: "", personal: false, secrets: "" };
         save("doch.plan.v2", fresh);
         return fresh;
       });

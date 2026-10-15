@@ -10,7 +10,9 @@ export type Plan = {
   phone: string; // +49…
   germanName: string; // with article, e.g. "der Hausverwaltung Müller"
   connection: string; // e.g. "Tenant at Beispielstraße 12"; empty = first contact
+  personal: boolean; // someone the user knows (partner, friend), not a business
   goal: string;
+  secrets: string; // what Doch must never mention, e.g. a surprise
   facts: string; // what Doch may share
   times: string; // times the user accepts
   proxyChoice: "none" | "german" | "busy" | "other"; // why the user isn't calling themselves
