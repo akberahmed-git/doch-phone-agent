@@ -97,7 +97,7 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
               </div>
               <TextField label="City (optional)" value={city} onChange={setCity} />
             </div>
-            <p className="supporting">Doch only shares what you allow in each call. Your number and email are needed so businesses can reach you.</p>
+            <p className="supporting">Doch calls from the number you just verified, so businesses can call you back. Your email is for confirmations. Doch only shares what you allow in each call.</p>
             <div className="setup-actions">
               <PrimaryButton onClick={() => step3.submit(container.current, () => onDone({
                       fullName: fullName.trim(),
