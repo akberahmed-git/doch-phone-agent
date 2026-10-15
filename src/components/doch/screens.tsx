@@ -353,8 +353,8 @@ export function PlanSheet({
           </div>
           <p className="section-label">WHAT DOCH WILL SAY FIRST</p>
           <div className="list-section opening-copy">
-            <em>“Guten Tag, ich rufe im Auftrag von {userName} an. Kurz vorab: Sie sprechen mit einer KI, das Gespräch wird aufgezeichnet.”</em>
-            <p>Hello, I&apos;m calling on behalf of {userName}. Just so you know, you&apos;re speaking with an AI and the call is recorded.</p>
+            <em>“Guten Tag, Sie sprechen mit einer KI im Auftrag von {userName}, das Gespräch wird aufgezeichnet.”</em>
+            <p>Hello, you&apos;re speaking with an AI calling on behalf of {userName}. The call is recorded.</p>
             <small>Speaks German. Switches to English only if they ask.</small>
           </div>
           <p className="section-label">WHAT DOCH WILL SHARE</p>
@@ -756,7 +756,11 @@ export function CallReport({ call, done, again, retrySummary }: { call: Finished
                 )}
               </div>
             )}
-            {summary && <p className="footer-copy">Summary written by AI from the call. The transcript is the full record.</p>}
+            {record.length > 0 ? (
+              summary && <p className="footer-copy">Summary written by AI from the call. The transcript is the full record.</p>
+            ) : (
+              <p className="footer-copy">This transcript is from the live captions, which can mishear short answers like &ldquo;Ja&rdquo; or &ldquo;Genau&rdquo;.{summary ? " The summary was written from it." : ""}</p>
+            )}
           </>
         )}
       </main>
