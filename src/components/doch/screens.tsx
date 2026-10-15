@@ -89,7 +89,7 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
             <div className="form-section compact">
               <TextField label="Full name" value={fullName} onChange={setFullName} autoComplete="name" error={step3.show("fullName") ? requiredError(fullName, "Add your full name. Doch says it when it calls.") : null} onBlur={step3.blur("fullName")} />
               <TextField label="Email" value={email} onChange={setEmail} type="email" inputMode="email" autoComplete="email" error={step3.show("email") ? emailError(email) : null} onBlur={step3.blur("email")} />
-              <TextField label="Street and number (optional)" value={street} onChange={setStreet} autoComplete="street-address" />
+              <TextField label="Street and number (optional)" value={street} onChange={setStreet} autoComplete="street-address" hint="Add it if you'll call your landlord, building manager or a repair service. Doch only says it when a call needs it." />
               <TextField label="Building part (optional)" value={part} onChange={setPart} placeholder="e.g. Hinterhaus" />
               <div className="field-pair">
                 <TextField label="Floor (optional)" value={floor} onChange={setFloor} placeholder="e.g. 2. OG" />
