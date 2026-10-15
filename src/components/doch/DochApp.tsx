@@ -305,6 +305,14 @@ export default function DochApp() {
                 setProfile(p);
                 save("doch.profile", p);
                 save("doch.setup", { done: true });
+                // Label their number in Twilio with their name. Fire and forget: never blocks setup.
+                if (p.verified) {
+                  fetch("/api/verify/name", {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({ phone: p.mobile, name: p.fullName }),
+                  }).catch(() => {});
+                }
                 setScreen("calls");
               }}
             />
