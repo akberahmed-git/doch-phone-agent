@@ -32,7 +32,11 @@ const ENDINGS: Array<[string, EndReason]> = [
 function upsertLine(timeline: TimelineItem[], e: Extract<CaptionEvent, { type: "line" }>): TimelineItem[] {
   // A finished sentence replaces the grey "still talking" line of the same speaker.
   const partialId = e.id.replace(/-[^-]+$/, "-partial");
-  const next = e.final ? timeline.filter((i) => !(i.kind === "line" && i.id === partialId)) : [...timeline];
+  // A finished sentence from either side also clears the other side's grey line: they've stopped
+  // talking, and a partial that never got its final would otherwise sit there looking frozen.
+  const next = e.final
+    ? timeline.filter((i) => !(i.kind === "line" && (i.id === partialId || (!i.final && i.speaker !== e.speaker))))
+    : [...timeline];
   const index = next.findIndex((i) => i.kind === "line" && i.id === e.id);
   const previous = index >= 0 ? (next[index] as LineItem) : undefined;
   const line: LineItem = {
