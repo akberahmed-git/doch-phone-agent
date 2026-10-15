@@ -121,9 +121,10 @@ export async function POST(request: Request) {
       `<Start><Transcription` +
       ` name="doch-captions"` +
       ` statusCallbackUrl="${xmlAttr(transcriptionUrl)}"` +
-      // "multi" lets Deepgram follow the call into English when the business asks for it.
-      // With "de-DE" English speech came out as German nonsense (15 Oct pilot).
-      ` languageCode="multi"` +
+      // German only. "multi" guessed a language per utterance, so one-word answers came out as
+      // Spanish or Russian ("Genau" became "Que no", shown as "No way", 15 Oct Praxis Atmaca call).
+      // English calls get garbled captions live, but the report uses ElevenLabs' transcript.
+      ` languageCode="de-DE"` +
       ` track="both_tracks"` +
       ` inboundTrackLabel="business"` +
       ` outboundTrackLabel="doch"` +
