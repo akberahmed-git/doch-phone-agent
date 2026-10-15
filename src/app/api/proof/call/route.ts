@@ -130,14 +130,14 @@ export async function POST(request: Request) {
       ` hints="${xmlAttr(hints)}"` +
       ` /></Start>`;
     // Let the business finish its greeting before Doch speaks.
-    // <Gather> listens until they stop talking (or 3 s of nothing, like a person saying "Hallo?"),
+    // <Gather> listens until they stop talking for 1 s (or 3 s of nothing, like a person saying "Hallo?"),
     // then Twilio asks /api/proof/connect, which hands the call to Doch DE.
     // The AI disclosure stays in the agent's First message field, guaranteed word for word.
     const connectUrl = `${base}/api/proof/connect?${q}`;
     const twiml =
       `<?xml version="1.0" encoding="UTF-8"?><Response>` +
       transcription +
-      `<Gather input="speech" language="de-DE" speechTimeout="auto" timeout="3" hints="${xmlAttr(hints)}"` +
+      `<Gather input="speech" language="de-DE" speechTimeout="1" timeout="3" hints="${xmlAttr(hints)}"` +
       ` actionOnEmptyResult="true" action="${xmlAttr(connectUrl)}" method="POST"/>` +
       `<Redirect method="POST">${xmlAttr(connectUrl)}</Redirect>` +
       `</Response>`;
