@@ -172,8 +172,10 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
     };
   }, [phase]);
 
-  // Follow the newest bubble.
+  // Follow the newest bubble. Not before anything has happened, or the screen opens
+  // scrolled down with the heading cut off under the wordmark.
   useEffect(() => {
+    if (phase === "idle" && bubbles.length === 0 && !field && typed.length === 0) return;
     chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [bubbles.length, field, typed.length, phase]);
 
