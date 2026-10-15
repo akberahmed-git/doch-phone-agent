@@ -37,16 +37,17 @@ const defaultProfile: Profile = {
   address: { street: "", part: "", floor: "", postcode: "", city: "Berlin" },
 };
 
+// Blank: a new call starts empty, whether the user briefs Doch or fills in the plan themselves.
 const defaultPlan: Plan = {
-  contactName: "Hausverwaltung Müller",
+  contactName: "",
   phone: "",
-  germanName: "der Hausverwaltung Müller",
-  connection: "Tenant at Beispielstraße 12",
+  germanName: "",
+  connection: "",
   personal: false,
-  goal: "Report a broken light in the courtyard and book a time for the repair.",
+  goal: "",
   secrets: "",
-  facts: "Name, address: Beispielstraße 12, 13347 Berlin",
-  times: "Weekday mornings 8 to 12, this week or next",
+  facts: "",
+  times: "",
   proxyChoice: "german",
   proxyOther: "",
   ifNotPossible: "check",
@@ -248,12 +249,12 @@ export default function DochApp() {
     return () => window.clearTimeout(timer);
   }, [talkedCallId, summarise]);
 
-  // A new call starts with nobody picked, so a contact from an earlier call can't carry over.
+  // A new call starts blank, so nothing from an earlier call (contact, goal, times) carries over.
   // (Opening a contact and tapping Call, or Call again on a report, keeps that contact.)
   const navigate = useCallback((next: MainScreen) => {
     if (next === "brief" && screenRef.current !== "brief") {
-      setPlan((p) => {
-        const fresh = { ...p, contactName: "", phone: "", germanName: "", connection: "", personal: false, secrets: "" };
+      setPlan(() => {
+        const fresh = { ...defaultPlan };
         save("doch.plan.v2", fresh);
         return fresh;
       });
