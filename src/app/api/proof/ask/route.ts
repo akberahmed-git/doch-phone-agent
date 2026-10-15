@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const given = (url.searchParams.get("call_id") ?? body.call_id ?? "").trim();
   const callId = /^[0-9a-f-]{36}$/i.test(given) ? given : await latestConnectedCall();
   if (!callId) {
-    return Response.json({ status: "no_answer", instruction: "The user can't be reached right now. Say the user will get back to them." });
+    return Response.json({ status: "no_answer", instruction: "The user can't be reached right now. In the language you are speaking with them, say the user will get back to them." });
   }
   const questionEn = (body.question_en ?? "").trim() || "Doch needs your answer.";
   const questionDe = (body.question_de ?? "").trim();
@@ -49,13 +49,15 @@ export async function POST(request: Request) {
     await publishSafe(callId, { type: "status", status: "No answer from the user in time", at: new Date().toISOString() });
     return Response.json({
       status: "no_answer",
-      instruction: "The user did not answer in time. Say the user will clarify it and get back to them.",
+      instruction:
+        "The user did not answer in time. In the language you are speaking with them, say the user will clarify it and get back to them.",
     });
   }
   await publishSafe(callId, { type: "status", status: `User answered: "${answer}"`, at: new Date().toISOString() });
   return Response.json({
     status: "answered",
     answer,
-    instruction: "Pass this answer on in German, in one short sentence. Do not add anything the user did not say.",
+    instruction:
+      "Pass this answer on in the language you are speaking with them (German unless they switched to English), in one short sentence. Do not add anything the user did not say. Do not ask the user this again.",
   });
 }
