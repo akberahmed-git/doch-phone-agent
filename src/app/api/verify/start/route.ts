@@ -7,6 +7,9 @@ import { callbackToken, publicBaseUrl } from "@/lib/proof/config";
 import { isVerifiedCallerId, twilio } from "@/lib/twilio";
 import { allowAttempt, getState, newCode, setState } from "@/lib/verify";
 
+// Twilio waits this long before ringing, so people can read and remember the code first.
+const RING_DELAY_S = 15;
+
 const busyError = "We're already calling this number. Answer that call, or wait two minutes and try again.";
 
 export async function POST(request: Request) {
@@ -33,7 +36,7 @@ export async function POST(request: Request) {
 
     const { ok, data } = await twilio<{ validation_code?: string }>(
       "/OutgoingCallerIds.json",
-      new URLSearchParams({ PhoneNumber: number, FriendlyName: "Doch user", CallDelay: "3", StatusCallback: `${base}/api/verify/callback?${query}` }),
+      new URLSearchParams({ PhoneNumber: number, FriendlyName: "Doch user", CallDelay: String(RING_DELAY_S), StatusCallback: `${base}/api/verify/callback?${query}` }),
     );
     if (!ok || !data.validation_code) {
       console.error("[verify/start] Twilio said", data.code, data.message);
@@ -43,7 +46,7 @@ export async function POST(request: Request) {
     }
 
     await setState(number, { status: "calling", code: data.validation_code, startedAt: Date.now() });
-    return Response.json({ status: "calling", code: data.validation_code });
+    return Response.json({ status: "calling", code: data.validation_code, ringsInSec: RING_DELAY_S });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[verify/start]", message);

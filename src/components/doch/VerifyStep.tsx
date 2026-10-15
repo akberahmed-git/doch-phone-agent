@@ -17,6 +17,8 @@ export function useVerification(mobile: string) {
   const [reason, setReason] = useState<FailReason | null>(null);
   const [startError, setStartError] = useState("");
   const [pass, setPass] = useState("");
+  // When the phone will ring (ms). Before then the screen counts down so people learn the code first.
+  const [ringsAt, setRingsAt] = useState(0);
   const busy = useRef(false);
   const phaseRef = useRef<Phase>("idle");
   useEffect(() => {
@@ -39,7 +41,7 @@ export function useVerification(mobile: string) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ phone: mobile }),
       });
-      const data = (await res.json().catch(() => ({}))) as { status?: string; code?: string; already?: boolean; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { status?: string; code?: string; already?: boolean; ringsInSec?: number; error?: string };
       if (!res.ok || !data.status) {
         setStartError(data.error ?? "We couldn't start the call. Try again.");
         setPhase(fallback);
@@ -51,6 +53,7 @@ export function useVerification(mobile: string) {
         return true;
       }
       setCode(data.code ?? "");
+      setRingsAt(Date.now() + (data.ringsInSec ?? 0) * 1000);
       setReason(null);
       setPhase("calling");
       return true;
@@ -93,7 +96,7 @@ export function useVerification(mobile: string) {
     return () => window.clearInterval(timer);
   }, [phase, mobile, code]);
 
-  return { phase, code, already, reason, startError, pass, start, reset };
+  return { phase, code, already, reason, startError, pass, ringsAt, start, reset };
 }
 
 export type Verification = ReturnType<typeof useVerification>;
@@ -120,11 +123,21 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
 
   const pretty = code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
 
+  // Seconds until the phone rings, ticking down once a second.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (phase !== "calling") return;
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [phase]);
+  const secondsLeft = phase === "calling" ? Math.max(0, Math.ceil((verify.ringsAt - now) / 1000)) : 0;
+  const countingDown = secondsLeft > 0;
+
   return (
     <div className="setup-step">
       <div>
         <p className="eyebrow">STEP 2 OF 3</p>
-        <h1>{phase === "verified" ? "You're verified" : phase === "failed" && reason ? FAIL_COPY[reason].title : "Answer the call"}</h1>
+        <h1>{phase === "verified" ? "You're verified" : phase === "failed" && reason ? FAIL_COPY[reason].title : countingDown ? "Get ready" : "Answer the call"}</h1>
         <p className="intro">
           {phase === "verified"
             ? already
@@ -132,7 +145,9 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
               : `Doch will call from ${formatPhone(mobile)}.`
             : phase === "failed" && reason
               ? FAIL_COPY[reason].body
-              : `We're calling ${formatPhone(mobile)} now. When you pick up, type this code on your phone's keypad.`}
+              : countingDown
+                ? `We'll call you in ${secondsLeft} ${secondsLeft === 1 ? "second" : "seconds"}. Remember this code, you'll type it on your keypad.`
+                : `We're calling ${formatPhone(mobile)}. Answer, tap Keypad and type ${pretty}.`}
         </p>
       </div>
 
@@ -141,9 +156,9 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
           <div className="verify-code" aria-label={`Your code is ${code.split("").join(" ")}`}>
             {pretty}
           </div>
-          <div className="waiting verify-waiting">
+          <div className="waiting verify-waiting" aria-live="polite">
             <span className="pulse-dot" />
-            Waiting for the call to finish
+            {countingDown ? `Calling in ${secondsLeft} s` : "Waiting for the call to finish"}
           </div>
           <p className="supporting verify-note">The call is a short automated message in English. It only checks the number is yours.</p>
         </>
