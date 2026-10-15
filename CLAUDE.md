@@ -13,7 +13,7 @@ Solo portfolio project by Akber. Hard stop Sun 1 Nov 2026. Keep scope tight.
 - ElevenLabs Agents: two agents, both on Claude Sonnet 5
   - Doch EN: English briefing in the browser
   - Doch DE: the German phone call
-- Live captions: Twilio `<Start><Transcription>` (Deepgram nova-3, `de`, both tracks, partial results), translated to English on our server
+- Live captions: Twilio `<Start><Transcription>` (Deepgram nova-3, `multi` so English works too, both tracks, partial results), translated to English on our server
 
 ## How a call works
 1. User briefs Doch EN. Its Data Collection fields arrive in the post-call webhook as `analysis.data_collection_results`.

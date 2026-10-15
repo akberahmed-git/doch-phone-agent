@@ -107,7 +107,7 @@ export async function POST(request: Request) {
       dynamicVariables.relationship,
       dynamicVariables.cleared_details,
     ]);
-    const hints = [...names, "Hausverwaltung", "Praxis", "Termin", "Rechnung"].join(", ");
+    const hints = [...names, "Hausverwaltung", "Praxis", "Termin", "Rechnung", "kläre"].join(", ");
 
     // Live transcription for the captions
     // On a call we place, inbound_track is the business, outbound_track is Doch.
@@ -118,7 +118,9 @@ export async function POST(request: Request) {
       `<Start><Transcription` +
       ` name="doch-captions"` +
       ` statusCallbackUrl="${xmlAttr(transcriptionUrl)}"` +
-      ` languageCode="de-DE"` +
+      // "multi" lets Deepgram follow the call into English when the business asks for it.
+      // With "de-DE" English speech came out as German nonsense (15 Oct pilot).
+      ` languageCode="multi"` +
       ` track="both_tracks"` +
       ` inboundTrackLabel="business"` +
       ` outboundTrackLabel="doch"` +

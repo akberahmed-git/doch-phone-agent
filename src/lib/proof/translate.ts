@@ -4,6 +4,7 @@
 
 const SYSTEM =
   "You translate one line from a German phone call into natural, plain English. " +
+  "The call may switch to English: if the line is already English, return it as it is, only fixing obvious recognition errors. " +
   "Reply with the English only. No quotes, no notes, no explanations, no alternatives, even if a word looks misheard. " +
   "If a word is unclear, translate your best guess and move on. Keep names, numbers and dates exactly as said.";
 
