@@ -120,7 +120,6 @@
 .voice-orb > span:nth-child(2) { height: 43px; }
 .voice-orb > span:nth-child(3) { transform: translateX(13px); animation-delay: -.6s; }
 @keyframes doch-bars { 50% { height: 15px; opacity: .55; } }
-.listening-label { text-align: center; color: #66666b; font-size: 14px; }
 .brief-chat { margin-top: 24px; display: flex; flex-direction: column; gap: 17px; }
 .brief-message { width: 91%; }
 .brief-message.you { align-self: flex-end; padding-left: 18px; text-align: right; }
@@ -428,6 +427,10 @@
 /* Room under the last message for the End briefing pill, so text always sits above it.
    scroll-padding makes "scroll to the newest message" stop above the pill too. */
 .brief-scroll { padding-bottom: 132px !important; scroll-padding-bottom: 120px; }
+/* New call: both headings at the same size, the lookup hint right under the first. */
+.brief-scroll .page-title { min-height: auto; margin-bottom: 6px; }
+.brief-scroll .page-title h1 { font-size: 24px; line-height: 1.15; letter-spacing: -.6px; }
+.brief-scroll .page-intro { margin-top: 0; }
 
 
 /* While Doch EN's notes become the plan */
