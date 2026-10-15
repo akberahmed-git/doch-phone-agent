@@ -50,8 +50,8 @@ const TOOL = {
       },
       headline: { type: "string", description: "2 to 5 words saying what happened, e.g. 'Technician booked', 'Invoice on its way', 'No appointment yet'." },
       detail: { type: "string", description: "The key fact in a few words, e.g. 'Thu 15 Oct, 10:00', or one short sentence if there is no date." },
-      agreed: { type: "array", items: { type: "string" }, description: "Each thing both sides agreed, one short sentence each. Include reference or ticket numbers exactly as said. Empty if nothing was agreed." },
-      shared: { type: "array", items: { type: "string" }, description: "Each personal detail Doch actually said on the call, e.g. 'Name', 'Address: Beispielstraße 12'. Empty if none." },
+      agreed: { type: "array", items: { type: "string" }, description: "Each thing both sides agreed, one short sentence each. Don't mention offers that were turned down or never booked. Include reference or ticket numbers exactly as said. Empty if nothing was agreed." },
+      shared: { type: "array", items: { type: "string" }, description: "Each personal detail Doch actually said out loud on the call, as the transcript shows it, e.g. 'Name', 'Address: Linienstraße 12'. A detail Doch was only allowed to share but never said (for example an email address nobody asked for) does not count. Empty if none." },
       nextSteps: { type: "array", items: { type: "string" }, description: "What happens next and who does it, e.g. 'The technician comes Thu 15 Oct at 10:00', 'You get the invoice by email by Friday', 'Call back to confirm'. Empty if nothing." },
       userAnswers: { type: "array", items: { type: "string" }, description: "Questions Doch asked the user during the call and their answers, as 'Question → answer'. Empty if none." },
       appointment: {
