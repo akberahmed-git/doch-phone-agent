@@ -325,8 +325,10 @@
 .type-answer input[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--error); }
 
 .add-sheet .form-section { margin: 20px 0 24px; }
+/* The main button at the end of a sheet stays pinned to the bottom while the content scrolls */
+.add-sheet > .primary-button, .add-sheet > div > .primary-button:last-child { position: sticky; z-index: 1; bottom: 14px; box-shadow: 0 14px 0 var(--canvas), 0 -14px 14px var(--canvas); }
 .required-label { float: right; color: #99999e; font-size: 10px; text-transform: uppercase; }
-.contact-detail-sheet { min-height: 600px; }
+.contact-detail-sheet { min-height: min(600px, calc(100% - 40px)); }
 .contact-detail-sheet .sheet-title-row h2 { max-width: 290px; }
 .contact-details { margin-top: 20px; }
 .contact-details p { min-height: 55px; padding: 10px 13px; display: grid; grid-template-columns: 105px 1fr; gap: 4px 10px; align-items: start; font-size: 14px; }
