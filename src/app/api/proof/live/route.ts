@@ -1,0 +1,36 @@
+// The live call screen asks this every few seconds for ElevenLabs' own transcript of the call so far.
+// Doch's lines there are exactly what it said, and the business's lines are what Doch heard and
+// acted on. The Twilio captions re-recognise both sides from the phone audio, in German only, so
+// they garble English calls and Doch's own words (16 Oct self-test: "Akber Ahmed will be home"
+// showed as "where are you hanging out?").
+// If ElevenLabs has nothing yet, this returns no lines and the screen keeps the captions.
+
+import { liveTranscript } from "@/lib/call-transcript";
+import { getCall } from "@/lib/proof/calls";
+import { toEnglishMany } from "@/lib/proof/translate";
+
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const call = await getCall(url.searchParams.get("call") ?? "").catch(() => null);
+  if (!call) return Response.json({ error: "Unknown call." }, { status: 400 });
+  // Lines the screen already has. The last one is sent again, in case it was still being finished.
+  const have = Math.max(0, Number(url.searchParams.get("have") ?? 0) || 0);
+  const created = (call as unknown as { created_at?: string }).created_at;
+  const startedAt = created ? new Date(created).getTime() : Date.now();
+  try {
+    const { conversationId, lines } = await liveTranscript(call.id, startedAt, url.searchParams.get("conv") ?? undefined);
+    const from = Math.max(0, Math.min(have, lines.length) - 1);
+    const fresh = lines.slice(from);
+    const english = fresh.length > 0 ? await toEnglishMany(fresh.map((l) => l.text), call.names ?? []) : [];
+    return Response.json(
+      {
+        conversation: conversationId,
+        lines: fresh.map((l, i) => ({ index: from + i, speaker: l.speaker, text: l.text, english: english[i] })),
+      },
+      { headers: { "cache-control": "no-store" } },
+    );
+  } catch (err) {
+    console.error("[proof/live]", err instanceof Error ? err.message : err);
+    return Response.json({ conversation: null, lines: [] }, { headers: { "cache-control": "no-store" } });
+  }
+}

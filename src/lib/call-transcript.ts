@@ -101,3 +101,26 @@ export async function callTranscript(startedAtMs: number, callId?: string): Prom
   console.error(`[summary] No ElevenLabs transcript, using live captions: ${why}`);
   return null;
 }
+
+// During the call: the conversation so far, so the live screen can show what Doch actually said
+// and heard instead of re-recognised captions. ElevenLabs may not fill the transcript until a
+// turn is finished (or at all while the call runs); then this returns no lines and the screen
+// keeps the captions.
+// knownId is the conversation ID from an earlier poll. It's only trusted if its call_id matches.
+export async function liveTranscript(
+  callId: string,
+  startedAtMs: number,
+  knownId?: string,
+): Promise<{ conversationId: string | null; lines: TranscriptLine[] }> {
+  if (!process.env.ELEVENLABS_API_KEY || !process.env.ELEVENLABS_AGENT_ID_CALL) return { conversationId: null, lines: [] };
+  const ours = (c: Conversation) => String(c.conversation_initiation_client_data?.dynamic_variables?.call_id) === callId;
+  if (knownId && /^[A-Za-z0-9_-]{8,80}$/.test(knownId)) {
+    const c = await get<Conversation>(`/conversations/${encodeURIComponent(knownId)}`);
+    if (ours(c)) return { conversationId: knownId, lines: toLines(c) };
+  }
+  for (const candidate of await candidates(startedAtMs)) {
+    const c = await get<Conversation>(`/conversations/${encodeURIComponent(candidate)}`);
+    if (ours(c)) return { conversationId: candidate, lines: toLines(c) };
+  }
+  return { conversationId: null, lines: [] };
+}
