@@ -53,6 +53,29 @@ function upsertLine(timeline: TimelineItem[], e: Extract<CaptionEvent, { type: "
   return next;
 }
 
+// A line from ElevenLabs' own transcript (see /api/proof/live).
+type LiveLine = { index: number; speaker: "business" | "doch"; text: string; english?: string };
+
+// ElevenLabs' lines replace the captions: Doch's are exactly what it said, the business's are what
+// Doch heard. The first time they arrive, the captions' finished lines go. Grey "still talking"
+// lines stay as a sign someone is speaking, and go when that speaker's line arrives.
+function applyLive(s: LiveCallState, lines: LiveLine[]): LiveCallState {
+  if (lines.length === 0 || s.phase === "idle") return s;
+  let timeline = s.liveRecord
+    ? s.timeline
+    : s.timeline.filter((i) => !(i.kind === "line" && i.final && !i.id.startsWith("el-")));
+  for (const l of lines) {
+    const id = `el-${l.index}`;
+    timeline = timeline.filter((i) => !(i.kind === "line" && !i.final && i.speaker === l.speaker));
+    const index = timeline.findIndex((i) => i.kind === "line" && i.id === id);
+    const previous = index >= 0 ? (timeline[index] as LineItem) : undefined;
+    const line: LineItem = { kind: "line", id, speaker: l.speaker, german: l.text, english: l.english ?? previous?.english, final: true };
+    if (index >= 0) timeline = timeline.map((i, n) => (n === index ? line : i));
+    else timeline = [...timeline, line];
+  }
+  return { ...s, liveRecord: true, timeline };
+}
+
 function closeQuestion(s: LiveCallState, id: string, answer: string | null): LiveCallState {
   const timeline = s.timeline.map((i) =>
     i.kind === "question" && i.id === id && i.state === "pending"
@@ -92,6 +115,11 @@ function reduce(s: LiveCallState, e: CaptionEvent): LiveCallState {
   if (s.phase === "idle") return s;
   switch (e.type) {
     case "line":
+      if (s.liveRecord) {
+        // ElevenLabs' transcript is on screen: drop finished captions, keep only a "speaking" hint.
+        if (e.final) return s;
+        return { ...s, timeline: upsertLine(s.timeline, { ...e, german: "…", english: undefined }) };
+      }
       return { ...s, timeline: upsertLine(s.timeline, e) };
     case "question": {
       if (s.timeline.some((i) => i.kind === "question" && i.id === e.id)) return s;
@@ -126,6 +154,8 @@ function reduce(s: LiveCallState, e: CaptionEvent): LiveCallState {
 
 // How often the screen asks for new captions. About a second feels live.
 const POLL_MS = 800;
+// How often it asks for ElevenLabs' transcript. Slower: each request goes to ElevenLabs.
+const LIVE_POLL_MS = 2_500;
 
 export function useLiveCall() {
   const [state, setState] = useState<LiveCallState>(initialState);
@@ -158,6 +188,28 @@ export function useLiveCall() {
       window.setTimeout(tick, POLL_MS);
     };
     void tick();
+
+    // ElevenLabs' own transcript, every few seconds. If it has nothing, the captions stay.
+    let conv = "";
+    let have = 0;
+    const liveTick = async () => {
+      if (generation.current !== mine) return;
+      try {
+        const res = await fetch(`/api/proof/live?call=${callId}&have=${have}${conv ? `&conv=${encodeURIComponent(conv)}` : ""}`, { cache: "no-store" });
+        const data = (await res.json().catch(() => ({}))) as { conversation?: string | null; lines?: LiveLine[] };
+        if (generation.current !== mine) return;
+        if (data.conversation) conv = data.conversation;
+        const lines = data.lines ?? [];
+        if (lines.length > 0) {
+          have = Math.max(have, ...lines.map((l) => l.index + 1));
+          setState((s) => applyLive(s, lines));
+        }
+      } catch {
+        // Missed: the next one catches up.
+      }
+      window.setTimeout(liveTick, LIVE_POLL_MS);
+    };
+    window.setTimeout(liveTick, LIVE_POLL_MS);
   }, []);
 
   const start = useCallback(

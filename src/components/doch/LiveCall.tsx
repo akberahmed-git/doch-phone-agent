@@ -40,7 +40,8 @@ function CaptionLine({ line, businessLabel }: { line: LineItem; businessLabel: s
     <div className={`caption-line ${line.speaker === "doch" ? "doch" : ""} ${line.final ? "" : "partial"}`}>
       <small>{who}</small>
       {english && <p>{english}</p>}
-      <p className="german">{line.german}</p>
+      {/* Once the call switches to English, the line and its "translation" are the same. */}
+      {line.german.trim() !== english.trim() && <p className="german">{line.german}</p>}
     </div>
   );
 }

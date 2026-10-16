@@ -61,6 +61,8 @@ export type LiveCallState = {
   error: string | null;
   timeline: TimelineItem[];
   activeQuestionId: string | null;
+  // True once ElevenLabs' own transcript reaches the screen. From then on it replaces the captions.
+  liveRecord?: boolean;
 };
 
 export type FinishedCall = {
