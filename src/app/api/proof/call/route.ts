@@ -92,8 +92,13 @@ export async function POST(request: Request) {
     }
     const blocked = await callBlockedReason(from);
     if (blocked) return Response.json({ error: blocked }, { status: 429 });
+    // Doch says this name to the business, so never fall back to someone else's.
+    const userName = body.userName?.trim();
+    if (!userName) {
+      return Response.json({ error: "Add your full name in Profile first. Doch says it when it calls." }, { status: 400 });
+    }
     const dynamicVariables = {
-      user_name: body.userName || "Akber Ahmed",
+      user_name: userName,
       business_name: body.businessName || "der Hausverwaltung Muster",
       // "keine" tells the prompt this is a first contact.
       relationship: body.relationship?.trim() || "keine",

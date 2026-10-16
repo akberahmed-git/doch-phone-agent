@@ -30,7 +30,8 @@ import { useLiveCall } from "./useLiveCall";
 type Screen = "setup" | MainScreen | "live" | "report";
 
 const defaultProfile: Profile = {
-  fullName: "Akber Ahmed",
+  // Empty for every new user. It used to say "Akber Ahmed", and Emma (16 Oct) had to type over it.
+  fullName: "",
   email: "",
   mobile: "+49",
   verified: false,
