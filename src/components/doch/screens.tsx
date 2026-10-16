@@ -353,9 +353,9 @@ export function PlanSheet({
           </div>
           <p className="section-label">WHAT DOCH WILL SAY FIRST</p>
           <div className="list-section opening-copy">
-            <em>“Guten Tag, Sie sprechen mit einer KI im Auftrag von {userName}, das Gespräch wird aufgezeichnet.”</em>
-            <p>Hello, you&apos;re speaking with an AI calling on behalf of {userName}. The call is recorded.</p>
-            <small>Speaks German. Switches to English only if they ask.</small>
+            <em>“Guten Tag, Sie sprechen mit einer KI im Auftrag von {userName}. Das Gespräch wird aufgezeichnet, ist das in Ordnung für Sie?”</em>
+            <p>Hello, you&apos;re speaking with an AI calling on behalf of {userName}. The call is recorded, is that OK with you?</p>
+            <small>If they say no, Doch says goodbye and ends the call. Speaks German. Switches to English only if they ask.</small>
           </div>
           <p className="section-label">WHAT DOCH WILL SHARE</p>
           <div className="list-section setting-list">
