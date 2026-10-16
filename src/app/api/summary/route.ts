@@ -29,7 +29,7 @@ export async function POST(request: Request) {
       }));
   try {
     // The report's transcript: ElevenLabs' record, with English under each line.
-    const englishPromise = record ? toEnglishMany(record.map((l) => l.text)) : Promise.resolve([]);
+    const englishPromise = record ? toEnglishMany(record.map((l) => l.text), [], record.map((l) => l.speaker)) : Promise.resolve([]);
     const summary = await summarise({
       userName: String(body.userName ?? "").slice(0, 100),
       business: String(body.business ?? "the business").slice(0, 100),

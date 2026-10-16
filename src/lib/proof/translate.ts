@@ -80,10 +80,29 @@ async function viaDeepL(german: string): Promise<string> {
   return data.translations[0]?.text ?? "";
 }
 
-// Translates a whole transcript in one request (for the report). Lines already in English come
-// back unchanged. Returns an empty list if it fails, so the report shows the original only.
-export async function toEnglishMany(lines: string[], names: string[] = []): Promise<string[]> {
+// What the report and live screen show instead of a confident translation of nonsense.
+// Emma's call: "Was kann ich fuer Sie tun?" was heard as "Wie sah das bei Kanzler Lutz so?"
+// and translated as "How did that look with Chancellor Lutz?".
+export const UNCLEAR = "[Unclear. Doch may have misheard this.]";
+
+const MISHEARD_RULE =
+  " Speech recognition on the business side can mishear, especially over hold music or background voices. " +
+  "Each item has a speaker. If a line from the business makes no sense in this call (for example a random name or topic " +
+  `that nobody mentioned), do not translate it. Return exactly ${UNCLEAR} for that line instead. ` +
+  "Only do this when the line really makes no sense; short answers like \"Ja\" or a greeting are fine. " +
+  "Never do this for Doch's lines.";
+
+// Translates a whole transcript in one request (for the report and the live screen). Lines already in English come
+// back unchanged. Business lines that make no sense come back as UNCLEAR. Returns an empty list if it fails,
+// so the screen shows the original only.
+export async function toEnglishMany(
+  lines: string[],
+  names: string[] = [],
+  speakers?: Array<"doch" | "business">,
+): Promise<string[]> {
   if (!process.env.ANTHROPIC_API_KEY || lines.length === 0) return [];
+  const withSpeakers = speakers && speakers.length === lines.length;
+  const input = withSpeakers ? lines.map((text, i) => ({ speaker: speakers[i], text })) : lines;
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -96,11 +115,15 @@ export async function toEnglishMany(lines: string[], names: string[] = []): Prom
       body: JSON.stringify({
         model: process.env.ANTHROPIC_TRANSLATE_MODEL || "claude-haiku-5-5",
         max_tokens: 4000,
-        system:
-          systemPrompt(names) +
-          " You get a JSON array of lines from one phone call, some German, some English. " +
-          "Reply with only a JSON array of the same length: each line in English, English lines unchanged.",
-        messages: [{ role: "user", content: JSON.stringify(lines) }],
+        system: withSpeakers
+          ? systemPrompt(names) +
+            " You get a JSON array of lines from one phone call, each with a speaker (doch or business) and its text, some German, some English. " +
+            "Reply with only a JSON array of strings of the same length: each line in English, English lines unchanged." +
+            MISHEARD_RULE
+          : systemPrompt(names) +
+            " You get a JSON array of lines from one phone call, some German, some English. " +
+            "Reply with only a JSON array of the same length: each line in English, English lines unchanged.",
+        messages: [{ role: "user", content: JSON.stringify(input) }],
       }),
     });
     if (!res.ok) throw new Error(`Claude said ${res.status}`);

@@ -21,7 +21,7 @@ export async function GET(request: Request) {
     const { conversationId, lines } = await liveTranscript(call.id, startedAt, url.searchParams.get("conv") ?? undefined);
     const from = Math.max(0, Math.min(have, lines.length) - 1);
     const fresh = lines.slice(from);
-    const english = fresh.length > 0 ? await toEnglishMany(fresh.map((l) => l.text), call.names ?? []) : [];
+    const english = fresh.length > 0 ? await toEnglishMany(fresh.map((l) => l.text), call.names ?? [], fresh.map((l) => l.speaker)) : [];
     return Response.json(
       {
         conversation: conversationId,
