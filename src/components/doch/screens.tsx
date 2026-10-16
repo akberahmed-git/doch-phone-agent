@@ -349,7 +349,7 @@ export function PlanSheet({
                 <strong>{plan.secrets}</strong>
               </p>
             )}
-            {!plan.personal && <p className="full-note">Never outside Mon to Fri, 8:00 to 18:00.</p>}
+            {!plan.personal && <p className="full-note">Doch calls Mon to Fri, 8:00 to 18:00. Times marked &quot;ask if possible&quot; are only asked about.</p>}
           </div>
           <p className="section-label">WHAT DOCH WILL SAY FIRST</p>
           <div className="list-section opening-copy">
