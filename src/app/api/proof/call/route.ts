@@ -5,6 +5,7 @@
 // 3. <Gather> listens until the business finishes its greeting (or 3 s of silence).
 // 4. /api/proof/connect then registers the call with ElevenLabs and hands it to Doch DE.
 
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import { callBlockedReason } from "@/lib/limits";
 import { createCall, setCallSid } from "@/lib/proof/calls";
@@ -175,6 +176,12 @@ export async function POST(request: Request) {
     }
 
     if (callData.sid) await setCallSid(callId, callData.sid);
+    // Wake /api/proof/connect while the phone rings, so it answers fast after the greeting.
+    after(() =>
+      fetch(`${base}/api/proof/connect?token=${encodeURIComponent(token)}&warm=1`, {
+        signal: AbortSignal.timeout(5000),
+      }).catch(() => undefined),
+    );
     await publishSafe(callId, { type: "status", status: `Calling ${to}…`, at: new Date().toISOString() });
     await publishSafe(callId, {
       type: "status",

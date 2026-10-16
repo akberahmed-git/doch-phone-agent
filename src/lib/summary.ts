@@ -34,7 +34,9 @@ Write in plain, short English. No em dashes. Dates as "Thu 15 Oct", times as "10
 Refer to the user by their full name or as "you", never by surname alone.
 The user can approve things during the call (listed under "Questions Doch asked the user"). An approval there counts as accepted,
 even if it falls outside the times or details in the original plan. Never call something unconfirmed just because it differs from the plan.
-An appointment is confirmed when both sides agreed to it on the call; outcome "done" if the goal was reached that way.`;
+An appointment is confirmed when both sides agreed to it on the call; outcome "done" if the goal was reached that way.
+Doch opens every call by asking if it's fine that it is an AI and the call is recorded. If they said no to that, or didn't want to talk to an AI,
+the outcome is "not-done", the headline is "Declined an AI call", the detail says in their words why, and the next step is "Call them yourself".`;
 
 const TOOL = {
   name: "report",
