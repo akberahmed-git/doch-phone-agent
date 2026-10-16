@@ -757,7 +757,7 @@ export function CallReport({ call, done, again, retrySummary }: { call: Finished
               </div>
             )}
             {record.length > 0 ? (
-              summary && <p className="footer-copy">Summary written by AI from the call. The transcript is the full record.</p>
+              summary && <p className="footer-copy">Summary written by AI from the call. The transcript is what Doch heard, and some lines may be misheard.</p>
             ) : (
               <p className="footer-copy">This transcript is from the live captions, which can mishear short answers like &ldquo;Ja&rdquo; or &ldquo;Genau&rdquo;.{summary ? " The summary was written from it." : ""}</p>
             )}
