@@ -18,14 +18,14 @@ Solo portfolio project by Akber. Hard stop Sun 1 Nov 2026. Keep scope tight.
 
 ## How a call works
 1. User briefs Doch EN. Its Data Collection fields arrive in the post-call webhook as `analysis.data_collection_results`.
-2. Those become the plan card and Doch DE's dynamic variables: `user_name`, `business_name`, `call_goal`, `cleared_details`, `available_times`, `proxy_reason`.
-3. Our server places the call through the Twilio API using ElevenLabs "register call", with our own TwiML wrapping it (transcription first, then connect to Doch DE).
+2. Those become the plan card and Doch DE's dynamic variables: `user_name`, `business_name`, `call_goal`, `cleared_details`, `available_times`, `proxy_reason`. At pickup the server adds `greeting`, `business_check`, `call_reason` and `opening_tail` (see `src/lib/opening.ts`).
+3. Our server places the call through the Twilio API using ElevenLabs "register call", with our own TwiML wrapping it (transcription first, then connect to Doch DE). Before Doch speaks, `/api/proof/connect` classifies what picked up (`src/lib/proof/pickup.ts`): it waits out queue recordings (max 2 minutes) and hangs up on closed messages and keypad menus.
 4. Twilio posts each utterance to our callback (with the call's ID in the URL). We translate it, save German plus English to Supabase, and the live call screen picks it up.
 5. Take-over is our own Twilio redirect to the user's phone.
 
 ## Rules
 - Never put the Twilio Account SID, Auth Token or any API key in code, commits, logs or this file. Secrets live in `.env.local` and in Vercel env vars only.
-- Doch DE's first line always discloses the AI and that the call is recorded (EU AI Act Art. 50, §201 StGB). Never remove or weaken it.
+- Doch DE's first sentence always says it's an AI assistant (EU AI Act Art. 50), and it asks consent to record before anything substantive (§201 StGB). Never remove or weaken either. Doch never speaks into a queue recording.
 - Doch never says date of birth, insurance or bank details out loud.
 - Calls only to German numbers, Mon to Fri 8 to 18.
 - Audio to and from Twilio is μ-law 8000 Hz. Max 4 media forks per call.
