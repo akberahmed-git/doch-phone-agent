@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CaptionEvent } from "@/lib/proof/captions";
+import { PICKUP_ENDINGS } from "@/lib/proof/pickup";
 import { factsWithProfile, proxyReasonFor } from "./validation";
 import type { Address, EndReason, LineItem, LiveCallState, Plan, TimelineItem } from "./types";
 
@@ -85,8 +86,34 @@ function closeQuestion(s: LiveCallState, id: string, answer: string | null): Liv
   return { ...s, timeline, activeQuestionId: s.activeQuestionId === id ? null : s.activeQuestionId };
 }
 
+// Doch hung up at pickup (closed, keypad menu, too long in the queue). Twilio's own
+// "Call ended" follows, but by then the call has already ended with this outcome.
+const PICKUP_REASONS: Array<[string, EndReason]> = [
+  [PICKUP_ENDINGS.closed, "closed"],
+  [PICKUP_ENDINGS.phone_menu, "phone-menu"],
+  [PICKUP_ENDINGS.queue_timeout, "queue-timeout"],
+];
+
+function endCall(s: LiveCallState, reason: EndReason, durationSec: number): LiveCallState {
+  return {
+    ...s,
+    phase: "ended",
+    endReason: reason,
+    durationSec,
+    queued: false,
+    activeQuestionId: null,
+    timeline: s.timeline
+      .filter((i) => !(i.kind === "line" && !i.final))
+      .map((i) => (i.kind === "question" && i.state === "pending" ? { ...i, state: "timeout" as const, answer: null } : i)),
+  };
+}
+
 function applyStatus(s: LiveCallState, status: string): LiveCallState {
   if (s.phase === "ended") return s;
+  if (status === "Waiting in their queue") return { ...s, queued: true };
+  if (status.startsWith("Greeting heard") || status.startsWith("No greeting heard")) return { ...s, queued: false };
+  const pickup = PICKUP_REASONS.find(([label]) => label === status);
+  if (pickup) return endCall(s, pickup[1], s.answeredAt ? Math.round((Date.now() - s.answeredAt) / 1000) : 0);
   if (status.startsWith("Calling ") || status === "Dialling") {
     return s.phase === "starting" ? { ...s, phase: "dialling" } : s;
   }
@@ -99,16 +126,7 @@ function applyStatus(s: LiveCallState, status: string): LiveCallState {
   // Twilio says "completed" for a call that was rejected before anyone picked up.
   if (reason === "completed" && s.answeredAt === null) reason = "no-answer";
   const fallback = s.answeredAt ? Math.round((Date.now() - s.answeredAt) / 1000) : 0;
-  return {
-    ...s,
-    phase: "ended",
-    endReason: reason,
-    durationSec: match[2] ? Number(match[2]) : fallback,
-    activeQuestionId: null,
-    timeline: s.timeline
-      .filter((i) => !(i.kind === "line" && !i.final))
-      .map((i) => (i.kind === "question" && i.state === "pending" ? { ...i, state: "timeout" as const, answer: null } : i)),
-  };
+  return endCall(s, reason, match[2] ? Number(match[2]) : fallback);
 }
 
 function reduce(s: LiveCallState, e: CaptionEvent): LiveCallState {

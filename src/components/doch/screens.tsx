@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChoiceField, PhoneField, SelectField, TextField, useValidation } from "./fields";
 import { Transcript } from "./LiveCall";
+import { CONSENT_QUESTION, callReason, firstLine } from "@/lib/opening";
 import { VerifyStep, useVerification } from "./VerifyStep";
 import { PROXY_OPTIONS, emailError, formatAddress, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, requiredError } from "./validation";
 import type { FinishedCall, Plan, Profile, QuestionItem, SampleReportKind } from "./types";
@@ -126,6 +127,19 @@ const sampleRows: Array<[string, string, string, SampleReportKind]> = [
   ["Stadtwerke", "Call ended early", "Hung up", "hung-up"],
 ];
 
+// Doch hung up at pickup before saying anything (fix 2). Nothing was shared in any of these.
+const pickupReport = {
+  closed: { title: "They're closed right now", line: "They're closed right now. Nothing was shared." },
+  "phone-menu": {
+    title: "This number has a keypad menu",
+    line: "This number has a keypad menu, which Doch can't use yet. Nothing was shared. Try a direct number if they have one.",
+  },
+  "queue-timeout": {
+    title: "Still in their queue",
+    line: "You were still in their queue after 2 minutes. Nothing was shared. Try again later.",
+  },
+} as const;
+
 export function callOutcome(call: FinishedCall): { line: string; pill: string } {
   switch (call.endReason) {
     case "completed":
@@ -140,6 +154,12 @@ export function callOutcome(call: FinishedCall): { line: string; pill: string } 
       return { line: "The line was busy", pill: "Busy" };
     case "cancelled":
       return { line: "Call cancelled", pill: "Cancelled" };
+    case "closed":
+      return { line: pickupReport.closed.line, pill: "Closed" };
+    case "phone-menu":
+      return { line: pickupReport["phone-menu"].line, pill: "Keypad menu" };
+    case "queue-timeout":
+      return { line: pickupReport["queue-timeout"].line, pill: "In their queue" };
     default:
       return { line: "The call didn't go through", pill: "Failed" };
   }
@@ -353,9 +373,13 @@ export function PlanSheet({
           </div>
           <p className="section-label">WHAT DOCH WILL SAY FIRST</p>
           <div className="list-section opening-copy">
-            <em>“Guten Tag, Sie sprechen mit einer KI im Auftrag von {userName}. Das Gespräch wird aufgezeichnet, ist das in Ordnung für Sie?”</em>
-            <p>Hello, you&apos;re speaking with an AI calling on behalf of {userName}. The call is recorded, is that OK with you?</p>
-            <small>If they say no, Doch says goodbye and ends the call. Speaks German. Switches to English only if they ask.</small>
+            <em>“{firstLine(userName, false, plan.germanName || plan.contactName || "…", callReason(plan.goal))}”</em>
+            <p>Hello. This is {userName}&apos;s AI assistant. Have I reached {plan.contactName || "the right place"}?</p>
+            <small>
+              Then it gives the short reason and asks: “{CONSENT_QUESTION}” (Is it OK if I record the call?) If their greeting already names
+              them, it skips the check. If they say no, Doch says goodbye and ends the call. If it hears a queue recording, it waits for a
+              person. Speaks German. Switches to English only if they ask.
+            </small>
           </div>
           <p className="section-label">WHAT DOCH WILL SHARE</p>
           <div className="list-section setting-list">
@@ -586,6 +610,9 @@ const reportTitle: Record<FinishedCall["endReason"], string> = {
   cancelled: "Call cancelled",
   failed: "The call didn't go through",
   error: "The call didn't go through",
+  closed: pickupReport.closed.title,
+  "phone-menu": pickupReport["phone-menu"].title,
+  "queue-timeout": pickupReport["queue-timeout"].title,
 };
 
 function ReportList({ items }: { items: string[] }) {
@@ -645,7 +672,9 @@ export function CallReport({ call, done, again, retrySummary }: { call: Finished
       ? `With ${call.plan.contactName} · ${formatTime(call.durationSec)}`
       : call.endReason === "failed" || call.endReason === "error"
         ? call.error || "Nothing was shared."
-        : "Nothing was shared.";
+        : call.endReason === "closed" || call.endReason === "phone-menu" || call.endReason === "queue-timeout"
+          ? pickupReport[call.endReason].line
+          : "Nothing was shared.";
   return (
     <Shell>
       <main className="screen-scroll report-scroll">

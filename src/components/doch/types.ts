@@ -47,7 +47,8 @@ export type QuestionItem = {
 export type TimelineItem = LineItem | QuestionItem;
 
 export type CallPhase = "idle" | "starting" | "dialling" | "ringing" | "live" | "ended";
-export type EndReason = "completed" | "no-answer" | "busy" | "failed" | "cancelled" | "error";
+// closed, phone-menu and queue-timeout: Doch hung up at pickup before saying anything (fix 2).
+export type EndReason = "completed" | "no-answer" | "busy" | "failed" | "cancelled" | "error" | "closed" | "phone-menu" | "queue-timeout";
 
 export type LiveCallState = {
   phase: CallPhase;
@@ -63,6 +64,8 @@ export type LiveCallState = {
   activeQuestionId: string | null;
   // True once ElevenLabs' own transcript reaches the screen. From then on it replaces the captions.
   liveRecord?: boolean;
+  // True while Doch waits out their queue recording or hold music, before anyone answers.
+  queued?: boolean;
 };
 
 export type FinishedCall = {

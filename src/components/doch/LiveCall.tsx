@@ -103,6 +103,7 @@ export function LiveCall({
   const failedToStart = ended && state.endReason === "error";
   const provider = useProviderStatus();
   const waitingForPickup = state.phase === "starting" || state.phase === "dialling" || state.phase === "ringing";
+  const statusLabel = state.phase === "live" && state.queued ? "In their queue" : STATUS_LABEL[state.phase];
 
   // Follow the newest line unless the user scrolled up to read.
   const lastItem = state.timeline[state.timeline.length - 1];
@@ -146,7 +147,7 @@ export function LiveCall({
               <h1>{name}</h1>
               <p>{formatTime(callSeconds(state, now))}</p>
             </div>
-            <StatusPill pulse={!ended}>{STATUS_LABEL[state.phase]}</StatusPill>
+            <StatusPill pulse={!ended}>{statusLabel}</StatusPill>
           </div>
           <div className={`live-orb ${waitingForPickup || ended ? "idle" : ""}`}>
             <span />
