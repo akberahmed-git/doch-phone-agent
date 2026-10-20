@@ -1,16 +1,26 @@
-// Proof 1: Twilio calls this once the business has finished its greeting
-// (or after 3 s of silence). We now know what they said, so we decide whether Doch
-// needs to check it reached the right business, then hand the call to Doch DE.
+// Twilio calls this once the other side has stopped talking after pickup (or after 3 s of silence).
+// Before Doch says a word, we decide what picked up (fix 2, Tue 20 Oct 2026):
+//   a person          → hand the call to Doch DE, with the right opening (fix 1)
+//   a queue recording → keep listening (another <Gather>) until a person speaks, max 2 minutes
+//   closed message    → hang up, outcome closed
+//   keypad menu       → hang up, outcome phone_menu (Doch can't press keys yet)
+// Every pickup result is logged as a "Heard at pickup" event, to tune the confidence cut-off later.
 
 import { greetingNamesBusiness, registerCall } from "@/lib/proof/agent";
-import { takeCallForConnect } from "@/lib/proof/calls";
+import { getCall, takeCallForConnect } from "@/lib/proof/calls";
 import { publishSafe } from "@/lib/proof/captions";
 import { callbackToken } from "@/lib/proof/config";
+import { classifyPickup, PICKUP_ENDINGS, QUEUE_CAP_MS, type PickupKind } from "@/lib/proof/pickup";
+import { businessCheck, callReason, openingTail } from "@/lib/opening";
 
 const xml = (body: string) =>
   new Response(body, { headers: { "content-type": "text/xml" } });
 
 const HANGUP = `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>`;
+
+function xmlAttr(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
 
 // Warm-up ping, sent by /api/proof/call while the phone is still ringing,
 // so this function isn't starting cold at the moment the business picks up.
@@ -30,22 +40,72 @@ export async function POST(request: Request) {
   }
 
   const form = await request.formData();
-  const greeting = String(form.get("SpeechResult") ?? "").trim();
-  const call = await takeCallForConnect(url.searchParams.get("call") ?? "");
-  if (!call) return xml(HANGUP); // stale or repeated request
+  const heard = String(form.get("SpeechResult") ?? "").trim();
+  const rawConfidence = form.get("Confidence");
+  const confidence = rawConfidence === null || rawConfidence === "" ? null : Number(rawConfidence);
+  const callId = url.searchParams.get("call") ?? "";
+
+  // Queue state travels in the URL, so each Twilio request knows where we are.
+  const inQueue = url.searchParams.get("mode") === "queue";
+  const queueStarted = Number(url.searchParams.get("started")) || startedAt;
+  const round = Number(url.searchParams.get("n")) || 0;
+  // A welcome recording that named the business ("Willkommen bei Dentalogikum") counts as the check.
+  let namedEarlier = url.searchParams.get("named") === "1";
+
+  const call = await getCall(callId).catch(() => null);
+  if (!call || call.connected_at) return xml(HANGUP); // stale or repeated request
 
   const businessName = call.variables.business_name ?? "";
-  const named = greeting !== "" && greetingNamesBusiness(greeting, businessName);
-  // Doch asks this right after the consent question, unless they already said who they are.
-  // Since v0.14 it lives in the system prompt, not the First message (one question per turn).
-  const businessCheck = named ? "(nicht nötig)" : `Bin ich hier richtig bei ${businessName}?`;
+  const kind: PickupKind = classifyPickup(heard, Number.isFinite(confidence) ? confidence : null);
+  const elapsedMs = inQueue ? startedAt - queueStarted : 0;
+  if (heard && greetingNamesBusiness(heard, businessName)) namedEarlier = true;
 
-  // Every millisecond here is silence on the line, so the caption status is written
-  // alongside the ElevenLabs request instead of before it.
-  const statusWrite = publishSafe(call.id, {
+  await publishSafe(call.id, {
     type: "status",
-    status: greeting
-      ? `Greeting heard: "${greeting}" (${named ? "names the business, no check" : "Doch will check the business"})`
+    status: `Heard at pickup: ${JSON.stringify({ text: heard, confidence, kind, mode: inQueue ? "queue" : "first", round, elapsedMs })}`,
+    at: new Date().toISOString(),
+  });
+
+  const end = async (outcome: keyof typeof PICKUP_ENDINGS) => {
+    await publishSafe(call.id, { type: "status", status: PICKUP_ENDINGS[outcome], at: new Date().toISOString() });
+    return xml(HANGUP);
+  };
+
+  if (kind === "closed") return end("closed");
+  if (kind === "menu") return end("phone_menu");
+
+  // Keep waiting: a queue line, or nothing at all once we're already in the queue (music, silence).
+  if (kind === "queue" || (inQueue && kind === "empty")) {
+    if (inQueue && elapsedMs >= QUEUE_CAP_MS) return end("queue_timeout");
+    if (!inQueue) {
+      await publishSafe(call.id, { type: "status", status: "Waiting in their queue", at: new Date().toISOString() });
+    }
+    const next = new URL(url.toString());
+    next.searchParams.set("mode", "queue");
+    next.searchParams.set("started", String(queueStarted));
+    next.searchParams.set("n", String(round + 1));
+    if (namedEarlier) next.searchParams.set("named", "1");
+    const action = xmlAttr(next.toString());
+    return xml(
+      `<?xml version="1.0" encoding="UTF-8"?><Response>` +
+        `<Gather input="speech" language="de-DE" speechTimeout="auto" timeout="10"` +
+        ` actionOnEmptyResult="true" action="${action}" method="POST"/>` +
+        `<Redirect method="POST">${action}</Redirect>` +
+        `</Response>`,
+    );
+  }
+
+  // A person (or a silent first pickup, the 3 s fallback). Hand over exactly once.
+  const taken = await takeCallForConnect(call.id);
+  if (!taken) return xml(HANGUP);
+
+  const named = namedEarlier;
+  const reason = callReason(taken.variables.call_goal ?? "");
+
+  const statusWrite = publishSafe(taken.id, {
+    type: "status",
+    status: heard
+      ? `Greeting heard: "${heard}" (${named ? "names the business, no check" : "Doch will check the business"})`
       : "No greeting heard, Doch starts and checks the business",
     at: new Date().toISOString(),
   });
@@ -53,15 +113,23 @@ export async function POST(request: Request) {
   try {
     const registerStart = Date.now();
     const twiml = await registerCall({
-      from: call.from_number,
-      to: call.to_number,
+      from: taken.from_number,
+      to: taken.to_number,
       // call_id lets the ask_user tool tell us which call (and whose screen) a question is for.
-      variables: { ...call.variables, call_id: call.id, greeting: greeting || "(nichts)", business_check: businessCheck },
+      variables: {
+        ...taken.variables,
+        call_id: taken.id,
+        greeting: heard || "(nichts)",
+        business_check: businessCheck(named, businessName),
+        call_reason: reason,
+        // First message: "Hallo, guten Tag. Hier ist der KI-Assistent von {{user_name}}{{opening_tail}}"
+        opening_tail: openingTail(named, businessName, reason),
+      },
     });
     const registerMs = Date.now() - registerStart;
     await statusWrite;
     // Timing for the speed check: how long our side kept the line silent after the greeting.
-    await publishSafe(call.id, {
+    await publishSafe(taken.id, {
       type: "status",
       status: `Handed to Doch: ${Date.now() - startedAt} ms on our side (ElevenLabs register ${registerMs} ms)`,
       at: new Date().toISOString(),
@@ -70,7 +138,7 @@ export async function POST(request: Request) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[proof/connect]", message);
-    await publishSafe(call.id, { type: "error", message, at: new Date().toISOString() });
+    await publishSafe(taken.id, { type: "error", message, at: new Date().toISOString() });
     return xml(HANGUP);
   }
 }

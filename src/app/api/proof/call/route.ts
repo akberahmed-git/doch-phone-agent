@@ -3,7 +3,8 @@
 // 1. Twilio places the call from the user's own verified number, after the demo limits are checked.
 // 2. On pickup, <Start><Transcription> sends every line to our callback for captions.
 // 3. <Gather> listens until the business finishes its greeting (or 3 s of silence).
-// 4. /api/proof/connect then registers the call with ElevenLabs and hands it to Doch DE.
+// 4. /api/proof/connect decides what picked up. A person: it registers the call with ElevenLabs
+//    and hands it to Doch DE. A queue recording: it keeps listening. Closed or a keypad menu: it hangs up.
 
 import { after } from "next/server";
 import { db } from "@/lib/db";
@@ -141,7 +142,7 @@ export async function POST(request: Request) {
       ` /></Start>`;
     // Let the business finish its greeting before Doch speaks.
     // <Gather> listens until they stop talking for 1 s (or 3 s of nothing, like a person saying "Hallo?"),
-    // then Twilio asks /api/proof/connect, which hands the call to Doch DE.
+    // then Twilio asks /api/proof/connect, which waits out queue recordings and then hands the call to Doch DE.
     // The AI disclosure stays in the agent's First message field, guaranteed word for word.
     const connectUrl = `${base}/api/proof/connect?${q}`;
     const twiml =
