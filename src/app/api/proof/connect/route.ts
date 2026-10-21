@@ -122,7 +122,7 @@ export async function POST(request: Request) {
         greeting: heard || "(nichts)",
         business_check: businessCheck(named, businessName),
         call_reason: reason,
-        // First message: "Hallo, guten Tag. Hier ist der KI-Assistent von {{user_name}}{{opening_tail}}"
+        // First message: "Hallo, guten Tag. Hier ist die KI-Assistentin von {{user_name}}{{opening_tail}}"
         opening_tail: openingTail(named, businessName, reason),
       },
     });
