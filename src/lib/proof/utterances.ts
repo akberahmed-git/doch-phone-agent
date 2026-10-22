@@ -27,9 +27,12 @@ async function take(callId: string, track: string, version: number | null): Prom
   return rows?.[0] ?? null;
 }
 
-async function translateAndPublish(callId: string, track: string, taken: Taken, names: string[]) {
+async function translateAndPublish(callId: string, track: string, taken: Taken, names: string[], why: "pause" | "other side" | "call ended" = "pause") {
   try {
+    const t0 = Date.now();
     const english = await toEnglish(taken.body, names);
+    // Latency log (fix 7). After a pause, the English goes out PAUSE_MS + this long after the last words were recognised.
+    console.log(`[timing] caption ${speakerOf(track)}: closed by ${why}${why === "pause" ? ` (+${PAUSE_MS} ms wait)` : ""}, translate ${Date.now() - t0} ms`);
     if (english) {
       await publish(callId, {
         type: "line",
@@ -50,7 +53,7 @@ export async function addFinal(callId: string, track: string, seq: string, germa
   // The other side started talking: close their sentence now.
   const other = TRACKS.find((t) => t !== track)!;
   const closed = await take(callId, other, null);
-  if (closed) after(() => translateAndPublish(callId, other, closed, names));
+  if (closed) after(() => translateAndPublish(callId, other, closed, names, "other side"));
 
   const rows = check(
     await db().rpc("add_fragment", { p_call: callId, p_track: track, p_line: `${track}-${seq}`, p_body: german }),
@@ -71,6 +74,6 @@ export async function addFinal(callId: string, track: string, seq: string, germa
 export async function flushAll(callId: string, names: string[]) {
   for (const track of TRACKS) {
     const closed = await take(callId, track, null);
-    if (closed) after(() => translateAndPublish(callId, track, closed, names));
+    if (closed) after(() => translateAndPublish(callId, track, closed, names, "call ended"));
   }
 }

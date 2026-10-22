@@ -18,10 +18,19 @@ export async function GET(request: Request) {
   const created = (call as unknown as { created_at?: string }).created_at;
   const startedAt = created ? new Date(created).getTime() : Date.now();
   try {
-    const { conversationId, lines } = await liveTranscript(call.id, startedAt, url.searchParams.get("conv") ?? undefined);
+    const t0 = Date.now();
+    const { conversationId, lines, startSecs } = await liveTranscript(call.id, startedAt, url.searchParams.get("conv") ?? undefined);
+    const fetched = Date.now();
     const from = Math.max(0, Math.min(have, lines.length) - 1);
     const fresh = lines.slice(from);
     const english = fresh.length > 0 ? await toEnglishMany(fresh.map((l) => l.text), call.names ?? [], fresh.map((l) => l.speaker)) : [];
+    // Latency log (fix 7): how long after a line started it's ready for the screen. The screen asks every 2.5 s on top.
+    const brandNew = lines.slice(have);
+    if (brandNew.length > 0) {
+      const ready = Date.now();
+      const lags = brandNew.map((l) => (startSecs && typeof l.secs === "number" ? `${l.speaker} ${((ready - (startSecs + l.secs) * 1000) / 1000).toFixed(1)}s` : `${l.speaker} ?`));
+      console.log(`[timing] elevenlabs: ${brandNew.length} new line(s), ready after line start: ${lags.join(", ")} (fetch ${fetched - t0} ms, translate ${ready - fetched} ms)`);
+    }
     return Response.json(
       {
         conversation: conversationId,

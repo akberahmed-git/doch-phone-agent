@@ -7,7 +7,8 @@
 // call_id dynamic variable. Matching by start time alone failed silently on the 15 Oct Praxis
 // Atmaca call and the report fell back to the captions. Time is only the fallback now.
 
-export type TranscriptLine = { speaker: "business" | "doch"; text: string };
+// secs: when the line started, in seconds from the start of the conversation (for latency logs).
+export type TranscriptLine = { speaker: "business" | "doch"; text: string; secs?: number };
 
 const BASE = "https://api.elevenlabs.io/v1/convai";
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -20,7 +21,8 @@ const MATCH_WINDOW_SECS = { before: 15, after: 300 };
 type ListItem = { conversation_id: string; start_time_unix_secs?: number; status?: string };
 type Conversation = {
   status?: string;
-  transcript?: Array<{ role?: string; message?: string | null }>;
+  transcript?: Array<{ role?: string; message?: string | null; time_in_call_secs?: number }>;
+  metadata?: { start_time_unix_secs?: number };
   conversation_initiation_client_data?: { dynamic_variables?: Record<string, unknown> };
 };
 
@@ -55,7 +57,11 @@ async function candidates(startedAtMs: number): Promise<string[]> {
 const toLines = (convo: Conversation): TranscriptLine[] =>
   (convo.transcript ?? [])
     .filter((t) => typeof t.message === "string" && stripTags(t.message) !== "")
-    .map((t) => ({ speaker: t.role === "agent" ? ("doch" as const) : ("business" as const), text: stripTags(t.message!) }));
+    .map((t) => ({
+      speaker: t.role === "agent" ? ("doch" as const) : ("business" as const),
+      text: stripTags(t.message!),
+      ...(typeof t.time_in_call_secs === "number" ? { secs: t.time_in_call_secs } : {}),
+    }));
 
 // Returns the transcript, or null if ElevenLabs can't give it to us in time.
 // ElevenLabs needs a few seconds after hang-up to finish the conversation, so this tries a few times.
@@ -111,16 +117,16 @@ export async function liveTranscript(
   callId: string,
   startedAtMs: number,
   knownId?: string,
-): Promise<{ conversationId: string | null; lines: TranscriptLine[] }> {
+): Promise<{ conversationId: string | null; lines: TranscriptLine[]; startSecs?: number }> {
   if (!process.env.ELEVENLABS_API_KEY || !process.env.ELEVENLABS_AGENT_ID_CALL) return { conversationId: null, lines: [] };
   const ours = (c: Conversation) => String(c.conversation_initiation_client_data?.dynamic_variables?.call_id) === callId;
   if (knownId && /^[A-Za-z0-9_-]{8,80}$/.test(knownId)) {
     const c = await get<Conversation>(`/conversations/${encodeURIComponent(knownId)}`);
-    if (ours(c)) return { conversationId: knownId, lines: toLines(c) };
+    if (ours(c)) return { conversationId: knownId, lines: toLines(c), startSecs: c.metadata?.start_time_unix_secs };
   }
   for (const candidate of await candidates(startedAtMs)) {
     const c = await get<Conversation>(`/conversations/${encodeURIComponent(candidate)}`);
-    if (ours(c)) return { conversationId: candidate, lines: toLines(c) };
+    if (ours(c)) return { conversationId: candidate, lines: toLines(c), startSecs: c.metadata?.start_time_unix_secs };
   }
   return { conversationId: null, lines: [] };
 }
