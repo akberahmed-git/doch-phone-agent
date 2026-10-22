@@ -364,14 +364,23 @@ export function PlanSheet({
               <span>Reason</span>
               <strong className={plan.goal ? "" : "missing"}>{plan.goal || "Not set"}</strong>
             </p>
-            <p>
-              <span>Can agree to</span>
-              <strong className={plan.times ? "" : "missing"}>{plan.times || "Nothing, Doch will check with you"}</strong>
-            </p>
-            <p>
-              <span>If they can&apos;t do your times</span>
-              <strong>{plan.ifNotPossible === "earliest" ? "Doch takes the earliest they offer" : "Doch checks with you first"}</strong>
-            </p>
+            {plan.callType === "information" && !plan.times ? (
+              <p>
+                <span>Times</span>
+                <strong>None, information only. If they offer an appointment, Doch asks you first.</strong>
+              </p>
+            ) : (
+              <>
+                <p>
+                  <span>Can agree to</span>
+                  <strong className={plan.times ? "" : "missing"}>{plan.times || "Nothing, Doch will check with you"}</strong>
+                </p>
+                <p>
+                  <span>If they can&apos;t do your times</span>
+                  <strong>{plan.ifNotPossible === "earliest" ? "Doch takes the earliest they offer" : "Doch checks with you first"}</strong>
+                </p>
+              </>
+            )}
             <p>
               <span>If they ask why you&apos;re not calling</span>
               <strong>{proxyLabelFor(plan)}</strong>

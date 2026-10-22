@@ -46,6 +46,7 @@ const defaultPlan: Plan = {
   connection: "",
   personal: false,
   goal: "",
+  callType: "",
   secrets: "",
   facts: "",
   times: "",
@@ -54,12 +55,18 @@ const defaultPlan: Plan = {
   ifNotPossible: "check",
 };
 
+function callTypeFrom(value: string | undefined): Plan["callType"] {
+  const v = (value ?? "").trim().toLowerCase();
+  return v === "appointment" || v === "information" || v === "other" ? v : "";
+}
+
 // What Doch EN collected, on top of the contact already picked. Anything it didn't
 // collect stays empty, so the plan shows it as missing instead of keeping old values.
 function planFromBriefing(plan: Plan, f: BriefingResult, typed: TypedDetail[]): Plan {
   return {
     ...plan,
     goal: f.call_goal ?? "",
+    callType: callTypeFrom(f.call_type),
     connection: f.connection ?? plan.connection,
     // Someone the user knows: no office hours, first name only, no "tenant/patient" line (15 Oct lunch call).
     personal: f.contact_kind ? f.contact_kind.toLowerCase().includes("personal") : plan.personal,

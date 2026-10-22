@@ -12,6 +12,8 @@ export type Plan = {
   connection: string; // e.g. "Tenant at Beispielstraße 12"; empty = first contact
   personal: boolean; // someone the user knows (partner, friend), not a business
   goal: string;
+  // From Doch EN. "information": the user only wants an answer, so Doch books nothing without asking (fix 4).
+  callType: "appointment" | "information" | "other" | "";
   secrets: string; // what Doch must never mention, e.g. a surprise
   facts: string; // what Doch may share
   times: string; // times the user accepts

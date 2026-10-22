@@ -24,6 +24,7 @@ type Body = {
   callGoal?: string;
   clearedDetails?: string;
   availableTimes?: string;
+  callType?: string;
   proxyReason?: string;
   // What Doch must never mention, e.g. a surprise. Empty is fine.
   secrets?: string;
@@ -105,7 +106,12 @@ export async function POST(request: Request) {
       relationship: body.relationship?.trim() || "keine",
       call_goal: body.callGoal || "Einen Termin für eine Wasserhahn-Reparatur vereinbaren.",
       cleared_details: body.clearedDetails?.trim() || "Name",
-      available_times: body.availableTimes?.trim() || "Montag bis Freitag, 9 bis 17 Uhr",
+      // No times from the user means none. It used to fall back to "Montag bis Freitag, 9 bis 17 Uhr",
+      // which let Doch agree to slots the user never gave (User 1 and User 2, 16 Oct; fix 4).
+      // With "keine", Doch asks the user before agreeing to any time.
+      available_times: body.availableTimes?.trim() || "keine",
+      // "appointment", "information", "other", or "unbekannt". Doch DE reads it in "The call".
+      call_type: ["appointment", "information", "other"].includes(body.callType ?? "") ? body.callType! : "unbekannt",
       proxy_reason: body.proxyReason?.trim() || "",
       secrets: body.secrets?.trim() || "",
     };

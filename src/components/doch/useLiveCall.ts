@@ -245,6 +245,7 @@ export function useLiveCall() {
             // Doch DE reads the "personal:" prefix and switches to its personal-call rules.
             relationship: plan.personal ? `personal: ${plan.connection.trim() || "someone the user knows"}` : plan.connection,
             callGoal: plan.goal,
+            callType: plan.callType,
             clearedDetails: factsWithProfile(plan.facts, profile),
             availableTimes:
               plan.ifNotPossible === "earliest" && plan.times
