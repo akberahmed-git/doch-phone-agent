@@ -39,9 +39,10 @@ export function withinCallHours(now = new Date()): boolean {
   return !["Sat", "Sun"].includes(day) && hour >= 8 && hour < 18;
 }
 
-async function countCalls(filter: { from?: string; since?: Date }): Promise<number> {
+async function countCalls(filter: { from?: string; since?: Date; connectedOnly?: boolean }): Promise<number> {
   let q = db().from("calls").select("id", { count: "exact", head: true });
   if (filter.from) q = q.eq("from_number", filter.from);
+  if (filter.connectedOnly) q = q.not("connected_at", "is", null);
   if (filter.since) q = q.gte("created_at", filter.since.toISOString());
   const { count, error } = await q;
   if (error) throw new Error(`Supabase (count calls): ${error.message}`);
@@ -57,7 +58,10 @@ export async function callBlockedReason(from: string): Promise<string | null> {
   if ((await countCalls({ since: startOfBerlinDay() })) >= s.daily_call_limit) {
     return "Doch has made all its calls for today. Try again tomorrow.";
   }
-  if (!free && (await countCalls({ from })) >= s.calls_per_number) {
+  // Only calls that reached Doch count towards the per-number limit. Busy, no answer, closed,
+  // keypad menu and queue timeout never set connected_at, so they don't use up a test call
+  // (User 1, 16 Oct). The daily total above still counts every call, as the cost cap.
+  if (!free && (await countCalls({ from, connectedOnly: true })) >= s.calls_per_number) {
     return `You've used your ${s.calls_per_number} test calls. Thanks for trying Doch!`;
   }
   return null;
