@@ -121,11 +121,12 @@
 .voice-orb > span:nth-child(3) { transform: translateX(13px); animation-delay: -.6s; }
 @keyframes doch-bars { 50% { height: 15px; opacity: .55; } }
 .listening-label { text-align: center; color: #66666b; font-size: 14px; }
-.brief-chat { margin-top: 24px; display: flex; flex-direction: column; gap: 17px; }
-.brief-message { width: 91%; }
-.brief-message.you { align-self: flex-end; padding-left: 18px; text-align: right; }
-.brief-message small { display: block; margin-bottom: 4px; color: var(--faint); font-size: 11px; font-weight: 650; }
-.brief-message p { font-size: 15px; line-height: 1.4; }
+.brief-chat { margin-top: 24px; display: flex; flex-direction: column; gap: 16px; }
+/* Same bubbles as the live call (fix 7). Doch is always grey; you are white, on the right as in any chat. */
+.brief-message { max-width: 86%; padding: 9px 12px 10px; border-radius: 16px 16px 16px 5px; background: #e9e9ee; align-self: flex-start; animation: doch-fade-in .65s ease-out; }
+.brief-message.you { align-self: flex-end; border-radius: 16px 16px 5px 16px; background: #fff; }
+.brief-message small { display: block; margin-bottom: 3px; color: var(--faint); font-size: 11px; font-weight: 650; }
+.brief-message p { font-size: 16px; line-height: 1.32; }
 .orb-mode-1 { animation: doch-thinking 1.6s ease-in-out infinite; }
 .orb-mode-2 > span { animation-duration: .7s; }
 @keyframes doch-thinking { 50% { transform: scale(.96); opacity: .82; } }
