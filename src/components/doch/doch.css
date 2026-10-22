@@ -475,3 +475,11 @@
 .callback-card .callback-label { margin-top: 12px; color: var(--muted); font-size: 13px; }
 .report-spam-note { margin: 2px 12px 0; text-align: center; }
 .report-note-space { height: 48px; }
+
+/* Live call (fix 7): chat bubbles, English big and German small, a status line from call state */
+.live-screen .caption-line { width: auto; max-width: 86%; padding: 9px 12px 10px; border-radius: 16px 16px 16px 5px; background: #fff; align-self: flex-start; }
+.live-screen .caption-line.doch { padding-left: 12px; border-radius: 16px 16px 5px 16px; background: #e9e9ee; align-self: flex-end; }
+.live-screen .caption-line.partial { opacity: .7; }
+.caption-line .translating { color: var(--faint); font-size: 13px; font-style: italic; }
+.live-stage { margin: 6px 0 0; color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
+.live-stage.urgent { color: #c4352b; }

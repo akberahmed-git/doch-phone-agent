@@ -28,20 +28,45 @@ function useNow(active: boolean) {
   return now;
 }
 
+// Fix 7: one line saying what's happening now, worked out from the call itself, never written by the model.
+function callStage(state: LiveCallState, asking: boolean): string {
+  if (state.phase === "ended") return "Call ended";
+  if (state.phase === "starting" || state.phase === "dialling") return "Calling";
+  if (state.phase === "ringing") return "Ringing";
+  if (state.phase !== "live") return "";
+  if (state.queued) return "In their queue";
+  if (asking) return "Needs you · they're on hold";
+  const lines = state.timeline.filter((i): i is LineItem => i.kind === "line");
+  const businessSpoke = lines.some((l) => l.speaker === "business" && l.final);
+  const dochSpoke = lines.some((l) => l.speaker === "doch");
+  if (lines.some((l) => l.speaker === "business" && !l.final)) return "They're talking";
+  if (!businessSpoke) return dochSpoke ? "Introducing itself" : "Connecting";
+  const last = [...lines].reverse().find((l) => l.final);
+  return last?.speaker === "doch" ? "Waiting for their answer" : "Doch is answering";
+}
+
 export function callSeconds(state: LiveCallState, now: number) {
   if (state.phase === "ended") return state.durationSec ?? 0;
   return state.startedAt ? (now - state.startedAt) / 1000 : 0;
 }
 
-function CaptionLine({ line, businessLabel }: { line: LineItem; businessLabel: string }) {
+// Fix 7: a chat bubble per line. English is the main line; the German sits small underneath.
+// While someone is still talking, or the English isn't back yet, only the German shows, small.
+function CaptionLine({ line, businessLabel, live }: { line: LineItem; businessLabel: string; live: boolean }) {
   const who = line.speaker === "doch" ? "Doch" : businessLabel;
-  const english = line.english ?? (line.final ? "…" : "");
+  const english = line.english?.trim() ?? "";
+  // Once the call switches to English, the line and its "translation" are the same.
+  const sameAsGerman = english !== "" && english === line.german.trim();
   return (
     <div className={`caption-line ${line.speaker === "doch" ? "doch" : ""} ${line.final ? "" : "partial"}`}>
       <small>{who}</small>
-      {english && <p>{english}</p>}
-      {/* Once the call switches to English, the line and its "translation" are the same. */}
-      {line.german.trim() !== english.trim() && <p className="german">{line.german}</p>}
+      {english ? (
+        <p>{english}</p>
+      ) : live ? (
+        <p className="translating">{line.final ? "Translating…" : "Speaking…"}</p>
+      ) : null}
+      {/* After the call, a line that never got its English shows the German as the main line. */}
+      {!sameAsGerman && line.german.trim() !== "…" && <p className={english || live ? "german" : ""}>{line.german}</p>}
     </div>
   );
 }
@@ -60,12 +85,12 @@ function QuestionCard({ item, businessLabel }: { item: QuestionItem; businessLab
   );
 }
 
-export function Transcript({ state, businessLabel }: { state: Pick<LiveCallState, "timeline">; businessLabel: string }) {
+export function Transcript({ state, businessLabel, live = false }: { state: Pick<LiveCallState, "timeline">; businessLabel: string; live?: boolean }) {
   return (
     <>
       {state.timeline.map((item) =>
         item.kind === "line" ? (
-          <CaptionLine line={item} businessLabel={businessLabel} key={item.id} />
+          <CaptionLine line={item} businessLabel={businessLabel} live={live} key={item.id} />
         ) : (
           <QuestionCard item={item} businessLabel={businessLabel} key={item.id} />
         ),
@@ -136,6 +161,7 @@ export function LiveCall({
   };
 
   const orbLabel = waitingForPickup ? STATUS_LABEL[state.phase] : ended ? "Finished" : "Doch";
+  const stage = callStage(state, Boolean(question));
 
   return (
     <Shell className="live-screen">
@@ -156,6 +182,11 @@ export function LiveCall({
             <span />
             <small>{orbLabel}</small>
           </div>
+          {stage && (
+            <p className={`live-stage ${stage === "Needs you" ? "urgent" : ""}`} aria-live="polite">
+              {stage}
+            </p>
+          )}
         </div>
         <div className="captions-wrap">
           <div
@@ -169,7 +200,7 @@ export function LiveCall({
             aria-live="polite"
           >
             {waitingForPickup && state.timeline.length === 0 && <p className="calling-copy">Calling {name}…</p>}
-            <Transcript state={state} businessLabel={businessLabel} />
+            <Transcript state={state} businessLabel={businessLabel} live={!ended} />
             {failedToStart && (
               <div className="call-error">
                 <strong>The call didn&apos;t start</strong>

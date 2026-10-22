@@ -62,9 +62,23 @@ type LiveLine = { index: number; speaker: "business" | "doch"; text: string; eng
 // lines stay as a sign someone is speaking, and go when that speaker's line arrives.
 function applyLive(s: LiveCallState, lines: LiveLine[]): LiveCallState {
   if (lines.length === 0 || s.phase === "idle") return s;
-  let timeline = s.liveRecord
-    ? s.timeline
-    : s.timeline.filter((i) => !(i.kind === "line" && i.final && !i.id.startsWith("el-")));
+  let timeline = s.timeline;
+  if (!s.liveRecord) {
+    // First time: put each ElevenLabs line where the matching caption line was, in order, so the
+    // screen doesn't jump (fix 7). Caption lines left over after that go.
+    const captionSlots = timeline.map((i, n) => (i.kind === "line" && i.final ? n : -1)).filter((n) => n >= 0);
+    const placed = new Set<number>();
+    lines.forEach((l, k) => {
+      const slot = captionSlots[k];
+      if (slot === undefined) return;
+      const previous = timeline[slot] as LineItem;
+      timeline = timeline.map((i, n) =>
+        n === slot ? { kind: "line" as const, id: `el-${l.index}`, speaker: l.speaker, german: l.text, english: l.english ?? (previous.speaker === l.speaker ? previous.english : undefined), final: true } : i,
+      );
+      placed.add(slot);
+    });
+    timeline = timeline.filter((i, n) => !(i.kind === "line" && i.final && !i.id.startsWith("el-") && !placed.has(n)));
+  }
   for (const l of lines) {
     const id = `el-${l.index}`;
     timeline = timeline.filter((i) => !(i.kind === "line" && !i.final && i.speaker === l.speaker));
