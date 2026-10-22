@@ -51,10 +51,15 @@ const defaultPlan: Plan = {
   secrets: "",
   facts: "",
   times: "",
-  proxyChoice: "german",
+  proxyChoice: "",
   proxyOther: "",
   ifNotPossible: "check",
 };
+
+// Every new plan starts from the reason the user chose in setup, never one picked for them.
+function proxyDefaults(profile: Profile): Pick<Plan, "proxyChoice" | "proxyOther"> {
+  return { proxyChoice: profile.proxyChoice ?? "", proxyOther: profile.proxyChoice === "other" ? (profile.proxyOther ?? "") : "" };
+}
 
 function callTypeFrom(value: string | undefined): Plan["callType"] {
   const v = (value ?? "").trim().toLowerCase();
@@ -76,10 +81,10 @@ function planFromBriefing(plan: Plan, f: BriefingResult, typed: TypedDetail[]): 
     facts: [f.cleared_details, f.extra_facts, ...typed.map((t) => `${t.label}: ${t.value}`)].filter(Boolean).join("; "),
     times: f.available_times ?? "",
     ifNotPossible: f.if_not_possible?.toLowerCase().includes("earliest") ? "earliest" : "check",
-    // Default to the reason that fits nearly everyone who uses Doch. With no reason at all,
-    // Doch had nothing to say when Bisma asked why Akber wasn't calling (15 Oct pilot).
-    proxyChoice: f.proxy_reason ? "other" : "german",
-    proxyOther: f.proxy_reason ?? "",
+    // A reason given in the briefing wins for this call. Otherwise the user's own default from setup stays.
+    // (It used to default to "My German isn't strong enough" for everyone, chosen for them.)
+    proxyChoice: f.proxy_reason ? "other" : plan.proxyChoice,
+    proxyOther: f.proxy_reason ?? plan.proxyOther,
   };
 }
 
@@ -121,6 +126,10 @@ export default function DochApp() {
   useEffect(() => {
     screenRef.current = screen;
   }, [screen]);
+  const profileRef = useRef<Profile>(profile);
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
 
   // Restore what this browser remembers, after the first render (avoids a hydration mismatch).
   useEffect(() => {
@@ -269,7 +278,7 @@ export default function DochApp() {
   const navigate = useCallback((next: MainScreen) => {
     if (next === "brief" && screenRef.current !== "brief") {
       setPlan(() => {
-        const fresh = { ...defaultPlan };
+        const fresh = { ...defaultPlan, ...proxyDefaults(profileRef.current) };
         save("doch.plan.v2", fresh);
         return fresh;
       });
@@ -419,6 +428,13 @@ export default function DochApp() {
           {screen === "profile" && (
             <ProfileScreen
               profile={profile}
+              updateProfile={(change) =>
+                setProfile((p) => {
+                  const next = { ...p, ...change };
+                  save("doch.profile", next);
+                  return next;
+                })
+              }
               navigate={navigate}
               showSamples={showSamples}
               setShowSamples={(on) => {

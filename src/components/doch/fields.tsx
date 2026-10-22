@@ -322,7 +322,9 @@ export function ChoiceField<V extends string>({
         aria-invalid={error ? true : undefined}
         onChange={(e) => {
           onOtherChange(e.target.value);
-          onChange(e.target.value.trim() ? otherValue : options[0].value);
+          // Typing here picks "other". Clearing it keeps "other" and asks for the text, instead of
+          // quietly switching to another reason the user didn't pick.
+          onChange(otherValue);
         }}
       />
       {error && (

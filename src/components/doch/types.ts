@@ -17,14 +17,26 @@ export type Plan = {
   secrets: string; // what Doch must never mention, e.g. a surprise
   facts: string; // what Doch may share
   times: string; // times the user accepts
-  proxyChoice: "none" | "german" | "busy" | "other"; // why the user isn't calling themselves
+  // Why the user isn't calling themselves. "" = not chosen yet: Doch gives no reason.
+  // The user picks their default once in setup (About you); each plan starts from it.
+  proxyChoice: "" | "none" | "german" | "busy" | "other";
   proxyOther: string;
   ifNotPossible: "check" | "earliest"; // if the business can't do the user's times
 };
 
 export type Address = { street: string; part: string; floor: string; postcode: string; city: string };
 // callerPass: signed by the server when this browser verified the number. Needed to place calls.
-export type Profile = { fullName: string; email: string; mobile: string; verified: boolean; callerPass?: string; address: Address };
+export type Profile = {
+  fullName: string;
+  email: string;
+  mobile: string;
+  verified: boolean;
+  callerPass?: string;
+  address: Address;
+  // Their own default for "why aren't you calling yourself", chosen in setup. Missing for people set up before 22 Oct.
+  proxyChoice?: Plan["proxyChoice"];
+  proxyOther?: string;
+};
 
 export type LineItem = {
   kind: "line";

@@ -138,7 +138,8 @@ export function proxyReasonFor(plan: Plan) {
   return PROXY_OPTIONS.find((o) => o.value === plan.proxyChoice)?.reason ?? "";
 }
 
-export function proxyLabelFor(plan: Plan) {
+export function proxyLabelFor(plan: Pick<Plan, "proxyChoice" | "proxyOther">) {
+  if (plan.proxyChoice === "") return "Not set, so Doch won't give a reason";
   if (plan.proxyChoice === "other") return plan.proxyOther.trim() || "Not set";
   return PROXY_OPTIONS.find((o) => o.value === plan.proxyChoice)?.label ?? "Don't give a reason";
 }

@@ -29,13 +29,19 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
   const [floor, setFloor] = useState(profile.address.floor);
   const [postcode, setPostcode] = useState(profile.address.postcode);
   const [city, setCity] = useState(profile.address.city);
+  // Nothing pre-selected: the user picks what Doch may say (22 Oct). People set up earlier keep theirs.
+  const [proxyChoice, setProxyChoice] = useState<Plan["proxyChoice"]>(profile.proxyChoice ?? "");
+  const [proxyOther, setProxyOther] = useState(profile.proxyOther ?? "");
   const container = useRef<HTMLElement>(null);
 
   const step1 = useValidation({ mobile: phoneError(mobile, "own") }, { mobile: !parsePhone(mobile).digits });
-  const step3 = useValidation(
-    { fullName: requiredError(fullName, "Add your full name. Doch says it when it calls."), email: emailError(email), postcode: postcodeError(postcode) },
-    { fullName: !fullName.trim(), email: !email.trim(), postcode: !postcode },
-  );
+  const step3Errors = {
+    fullName: requiredError(fullName, "Add your full name. Doch says it when it calls."),
+    email: emailError(email),
+    postcode: postcodeError(postcode),
+    proxy: !proxyChoice ? "Pick one. You can change it for any call." : proxyChoice === "other" && !proxyOther.trim() ? "Write the reason, or pick one above." : null,
+  };
+  const step3 = useValidation(step3Errors, { fullName: !fullName.trim(), email: !email.trim(), postcode: !postcode, proxy: !proxyChoice });
 
   return (
     <div className="screen setup-screen">
@@ -113,7 +119,20 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
                 <TextField label="Postcode (optional)" value={postcode} onChange={setPostcode} digitsOnly maxLength={5} autoComplete="postal-code" error={step3.show("postcode") ? postcodeError(postcode) : null} onBlur={step3.blur("postcode")} />
               </div>
               <TextField label="City (optional)" value={city} onChange={setCity} />
+              <ChoiceField
+                label="If a business asks why you're not calling yourself, Doch can say"
+                name="setup-proxy"
+                options={PROXY_OPTIONS}
+                value={proxyChoice}
+                onChange={setProxyChoice}
+                other={proxyOther}
+                onOtherChange={setProxyOther}
+                otherValue="other"
+                otherPlaceholder="Something else, in your words"
+                error={step3.show("proxy") ? step3Errors.proxy : null}
+              />
             </div>
+            <p className="supporting proxy-hint">Doch only says this if they ask. You can change it on the plan before any call.</p>
             <div className="setup-actions">
               <PrimaryButton onClick={() => step3.submit(container.current, () => onDone({
                       fullName: fullName.trim(),
@@ -122,6 +141,8 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
                       verified: true,
                       callerPass: verify.pass || profile.callerPass,
                       address: { street: street.trim(), part: part.trim(), floor: floor.trim(), postcode, city: city.trim() },
+                      proxyChoice,
+                      proxyOther: proxyChoice === "other" ? proxyOther.trim() : "",
                     }))}>Done</PrimaryButton>
             </div>
           </div>
@@ -1139,12 +1160,14 @@ function ProfileRow({ label, value, note }: { label: string; value: string; note
 
 export function ProfileScreen({
   profile,
+  updateProfile,
   navigate,
   showSamples,
   setShowSamples,
   restartSetup,
 }: {
   profile: Profile;
+  updateProfile: (change: Partial<Profile>) => void;
   navigate: (screen: MainScreen) => void;
   showSamples: boolean;
   setShowSamples: (value: boolean) => void;
@@ -1182,6 +1205,21 @@ export function ProfileScreen({
             </span>
           </button>
         </div>
+        <p className="section-label">IF THEY ASK WHY YOU&apos;RE NOT CALLING</p>
+        <div className="form-section compact">
+          <ChoiceField
+            label="Doch can say"
+            name="profile-proxy"
+            options={PROXY_OPTIONS}
+            value={profile.proxyChoice ?? ""}
+            onChange={(value) => updateProfile({ proxyChoice: value })}
+            other={profile.proxyOther ?? ""}
+            onOtherChange={(text) => updateProfile({ proxyOther: text })}
+            otherValue="other"
+            otherPlaceholder="Something else, in your words"
+          />
+        </div>
+        <p className="footer-copy proxy-note">{profile.proxyChoice ? "Your default for new calls. Doch only says it if they ask, and you can change it on any plan." : "Not set yet, so Doch won't give a reason. Pick one for your next calls."}</p>
         <p className="footer-copy">Doch fills these in when you say “save this for next time”. It only shares what the plan shows.</p>
         <button className="text-link" type="button" onClick={restartSetup}>
           Run setup again

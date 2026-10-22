@@ -490,3 +490,7 @@
 .caption-line .translating { color: var(--faint); font-size: 13px; font-style: italic; }
 .live-stage { margin: 6px 0 0; color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
 .live-stage.urgent { color: #c4352b; }
+
+/* About you: the user's own default reason for not calling (22 Oct) */
+.proxy-note { margin-top: 8px; }
+.proxy-hint { margin-top: 8px; }
