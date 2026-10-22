@@ -16,7 +16,8 @@ import { BackButton, Icon, PageTitle, PrimaryButton, SheetFrame, Shell, StatusBa
 /* ---------- Setup ---------- */
 
 export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile: Profile) => void }) {
-  const [step, setStep] = useState(1);
+  // 0 is the welcome screen (fix 8), then 3 numbered steps.
+  const [step, setStep] = useState(0);
   const [mobile, setMobile] = useState(profile.mobile || "+49");
   const verify = useVerification(mobile);
   const [fullName, setFullName] = useState(profile.fullName);
@@ -39,11 +40,26 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
       <StatusBar />
       <main className="setup-content" ref={container}>
         <span className="wordmark setup-wordmark">Doch</span>
-        <div className="step-dots" aria-label={`Step ${step} of 3`}>
-          {[1, 2, 3].map((dot) => (
-            <span className={step === dot ? "active" : ""} key={dot} />
-          ))}
-        </div>
+        {step > 0 && (
+          <div className="step-dots" aria-label={`Step ${step} of 3`}>
+            {[1, 2, 3].map((dot) => (
+              <span className={step === dot ? "active" : ""} key={dot} />
+            ))}
+          </div>
+        )}
+        {step === 0 && (
+          // Fix 8: User 1 and User 2 (16 Oct) didn't know why Doch needed their number.
+          <div className="setup-step welcome-step">
+            <h1>Doch calls businesses in German for you</h1>
+            <ul className="welcome-points">
+              <li>Tell Doch what you need, in English.</li>
+              <li>Doch calls from your own number. It says it&apos;s an AI and asks if the call can be recorded.</li>
+              <li>You get a report of what was agreed. They may call you back on your number.</li>
+            </ul>
+            {/* Data line (how long transcripts are kept) goes here once the retention rule is decided. */}
+            <PrimaryButton onClick={() => setStep(1)}>Get started</PrimaryButton>
+          </div>
+        )}
         {step === 1 && (
           <div className="setup-step">
             <div>
@@ -53,20 +69,17 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
             <div className="form-section">
               <PhoneField label="Mobile number" value={mobile} onChange={setMobile} error={step1.show("mobile") ? phoneError(mobile, "own") : null} onBlur={step1.blur("mobile")} autoFocus />
             </div>
-            <p className="supporting">Doch calls from your own number, so businesses see a normal call. We&apos;ll verify it once.</p>
-            {verify.startError && (
-              <p className="action-error setup-error" role="alert">
-                {verify.startError}
-              </p>
-            )}
+            <p className="supporting">Doch calls from your own number, so businesses see a normal call. We&apos;ll check it&apos;s yours on the next screen. Nothing happens until you tap.</p>
             <PrimaryButton
               onClick={() =>
-                step1.submit(container.current, async () => {
-                  if (await verify.start()) setStep(2);
+                step1.submit(container.current, () => {
+                  // A different number than last time starts fresh.
+                  verify.reset();
+                  setStep(2);
                 })
               }
             >
-              {verify.phase === "starting" ? "Starting…" : "Verify my number"}
+              Continue
             </PrimaryButton>
           </div>
         )}
@@ -86,6 +99,7 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
             <div>
               <p className="eyebrow">STEP 3 OF 3</p>
               <h1>About you</h1>
+              <p className="intro about-why">Doch calls from the number you just verified, so businesses can call you back. Your email is for confirmations. Doch only shares what you allow in each call.</p>
             </div>
             <div className="form-section compact">
               <TextField label="Full name" value={fullName} onChange={setFullName} autoComplete="name" error={step3.show("fullName") ? requiredError(fullName, "Add your full name. Doch says it when it calls.") : null} onBlur={step3.blur("fullName")} />
@@ -98,7 +112,6 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
               </div>
               <TextField label="City (optional)" value={city} onChange={setCity} />
             </div>
-            <p className="supporting">Doch calls from the number you just verified, so businesses can call you back. Your email is for confirmations. Doch only shares what you allow in each call.</p>
             <div className="setup-actions">
               <PrimaryButton onClick={() => step3.submit(container.current, () => onDone({
                       fullName: fullName.trim(),
