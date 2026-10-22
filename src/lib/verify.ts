@@ -41,17 +41,29 @@ export async function setState(phone: string, state: VerifyState) {
 }
 
 // Stops anyone using the demo to ring a number over and over.
-export async function allowAttempt(phone: string): Promise<boolean> {
+// Returns 0 when this attempt is allowed (and records it), otherwise the seconds until the next one is.
+export async function allowAttempt(phone: string): Promise<number> {
   const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
-  const { count, error } = await db()
+  const { data, error } = await db()
     .from("verification_attempts")
-    .select("id", { count: "exact", head: true })
+    .select("at")
     .eq("phone", phone)
-    .gt("at", hourAgo);
-  if (error) throw new Error(`Supabase (count attempts): ${error.message}`);
-  if ((count ?? 0) >= MAX_ATTEMPTS_PER_HOUR) return false;
+    .gt("at", hourAgo)
+    .order("at", { ascending: true });
+  if (error) throw new Error(`Supabase (read attempts): ${error.message}`);
+  const attempts = (data ?? []) as Array<{ at: string }>;
+  if (attempts.length >= MAX_ATTEMPTS_PER_HOUR) {
+    // The oldest attempt in the last hour drops out first.
+    const freeAt = new Date(attempts[attempts.length - MAX_ATTEMPTS_PER_HOUR].at).getTime() + 60 * 60_000;
+    return Math.max(1, Math.ceil((freeAt - Date.now()) / 1000));
+  }
   check(await db().from("verification_attempts").insert({ phone }), "save attempt");
-  return true;
+  return 0;
+}
+
+// Seconds until a call that's still going stops counting as busy.
+export function busyForSec(startedAt: number): number {
+  return Math.max(1, Math.ceil((startedAt + TIMEOUT_MS - Date.now()) / 1000));
 }
 
 // Marks the number verified but keeps its code, so only the browser that knows the code

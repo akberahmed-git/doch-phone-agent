@@ -5,12 +5,14 @@
 
 import { callbackToken, publicBaseUrl } from "@/lib/proof/config";
 import { isVerifiedCallerId, twilio } from "@/lib/twilio";
-import { allowAttempt, getState, newCode, setState } from "@/lib/verify";
+import { allowAttempt, busyForSec, getState, newCode, setState } from "@/lib/verify";
 
 // Twilio waits this long before ringing, so people can read and remember the code first.
 const RING_DELAY_S = 15;
 
-const busyError = "We're already calling this number. Answer that call, or wait two minutes and try again.";
+// The screen shows a live countdown under these, from retryInSec.
+const busyError = "We're already calling this number. Answer that call, or wait until the timer runs out.";
+const limitError = "We've called this number a few times already.";
 
 export async function POST(request: Request) {
   try {
@@ -21,12 +23,14 @@ export async function POST(request: Request) {
     }
 
     // A call for this number is still going. Never hand its code to a second screen.
-    if ((await getState(number))?.status === "calling") {
-      return Response.json({ error: busyError }, { status: 409 });
+    const current = await getState(number);
+    if (current?.status === "calling") {
+      return Response.json({ error: busyError, retryInSec: busyForSec(current.startedAt) }, { status: 409 });
     }
 
-    if (!(await allowAttempt(number))) {
-      return Response.json({ error: "We've called this number a few times already. Try again in an hour." }, { status: 429 });
+    const waitSec = await allowAttempt(number);
+    if (waitSec > 0) {
+      return Response.json({ error: limitError, retryInSec: waitSec }, { status: 429 });
     }
 
     const base = publicBaseUrl();
