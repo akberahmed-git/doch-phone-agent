@@ -225,6 +225,7 @@ export default function DochApp() {
             userName: profile.fullName,
             business: saved.plan.contactName,
             goal: saved.plan.goal,
+            callType: saved.plan.callType ?? "",
             allowedFacts: saved.plan.facts,
             times: saved.plan.times,
             today: new Date().toDateString(),
@@ -407,7 +408,7 @@ export default function DochApp() {
             <Calls navigate={navigate} live={null} showSamples={showSamples} calls={calls} openLive={() => undefined} openCall={() => undefined} openSample={() => undefined} />
           )}
           {screen === "report" && sampleKind && <SampleReport kind={sampleKind} done={finishReport} again={() => callAgain()} />}
-          {screen === "report" && !sampleKind && reportCall && <CallReport call={reportCall} done={finishReport} again={() => callAgain(reportCall.plan)} retrySummary={() => void summarise(reportCall.id)} />}
+          {screen === "report" && !sampleKind && reportCall && <CallReport call={reportCall} userName={profile.fullName} done={finishReport} again={() => callAgain(reportCall.plan)} retrySummary={() => void summarise(reportCall.id)} />}
           {screen === "contacts" && <Contacts contacts={contactsList} navigate={navigate} openAdd={() => setAddOpen(true)} openDetail={setDetail} />}
           {screen === "profile" && (
             <ProfileScreen

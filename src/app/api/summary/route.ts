@@ -34,6 +34,7 @@ export async function POST(request: Request) {
       userName: String(body.userName ?? "").slice(0, 100),
       business: String(body.business ?? "the business").slice(0, 100),
       goal: String(body.goal ?? "").slice(0, 1000),
+      callType: String(body.callType ?? "").slice(0, 20),
       allowedFacts: String(body.allowedFacts ?? "").slice(0, 1000),
       times: String(body.times ?? "").slice(0, 500),
       today: String(body.today ?? new Date().toDateString()).slice(0, 40),
@@ -41,6 +42,11 @@ export async function POST(request: Request) {
       source: record ? "elevenlabs" : "captions",
       answers: Array.isArray(body.answers) ? body.answers.slice(0, 20) : [],
     });
+    // The business never said a word: they hung up during the introduction, whatever the model thinks.
+    if (!lines.some((l) => l.speaker === "business" && l.german.trim())) {
+      summary.stage = "intro";
+      summary.outcome = "not-done";
+    }
     const english = await englishPromise;
     const transcript = record?.map((l, i) => ({ speaker: l.speaker, text: l.text, english: english[i] && english[i] !== l.text ? english[i] : undefined }));
     return Response.json({ summary, transcript, source: record ? "elevenlabs" : "captions" });

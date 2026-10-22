@@ -11,6 +11,7 @@ import { CONSENT_QUESTION, callReason, firstLine } from "@/lib/opening";
 import { VerifyStep, useVerification } from "./VerifyStep";
 import { PROXY_OPTIONS, emailError, formatAddress, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, requiredError } from "./validation";
 import type { FinishedCall, Plan, Profile, QuestionItem, SampleReportKind } from "./types";
+import type { CallStage } from "@/lib/summary";
 import { BackButton, Icon, PageTitle, PrimaryButton, SheetFrame, Shell, StatusBar, StatusPill, formatTime, type MainScreen } from "./ui";
 
 /* ---------- Setup ---------- */
@@ -157,6 +158,8 @@ export function callOutcome(call: FinishedCall): { line: string; pill: string } 
   switch (call.endReason) {
     case "completed":
       if (call.summary) {
+        const stuck = stuckStage(call);
+        if (stuck) return { line: stageReport[stuck].title, pill: stageReport[stuck].pill };
         const pill = call.summary.outcome === "done" ? "Done" : call.summary.outcome === "follow-up" ? "Follow up" : "Not done";
         return { line: [call.summary.headline, call.summary.detail].filter(Boolean).join(" · "), pill };
       }
@@ -678,25 +681,119 @@ function calendarLink(a: { date: string; time: string; what: string }, place: st
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
 }
 
-export function CallReport({ call, done, again, retrySummary }: { call: FinishedCall; done: () => void; again: () => void; retrySummary: () => void }) {
+// Headlines for calls that didn't get anywhere. Fixed copy from call data, never the model's words (fix 5).
+const stageReport: Record<Exclude<CallStage, "reached">, { title: string; line: string; pill: string }> = {
+  intro: { title: "They hung up during the introduction", line: "They ended the call before answering. They didn't say why.", pill: "Hung up" },
+  "declined-ai": { title: "They didn't want to talk to an AI", line: "Doch said goodbye politely.", pill: "Declined" },
+  "declined-recording": { title: "They didn't want the call recorded", line: "Doch said goodbye politely.", pill: "Declined" },
+  "no-outcome": { title: "They hung up before anything was agreed", line: "They ended the call. They didn't say why.", pill: "Hung up" },
+};
+
+function stuckStage(call: FinishedCall): Exclude<CallStage, "reached"> | null {
+  const stage = call.endReason === "completed" ? call.summary?.stage : undefined;
+  return stage && stage !== "reached" ? stage : null;
+}
+
+// Fix 6: show "If they call back" when a person may have seen the call and the job isn't done.
+// Not after a closed message, keypad menu or queue (only a machine answered), and not when it's done.
+function mayCallBack(call: FinishedCall): boolean {
+  if (call.endReason === "no-answer") return true;
+  if (call.endReason !== "completed" || !call.summary) return false;
+  return stuckStage(call) !== null || call.summary.outcome === "follow-up";
+}
+
+function CallbackCard({ goal, userName }: { goal: string; userName: string }) {
+  const [german, setGerman] = useState<string | null>(null);
+  useEffect(() => {
+    if (!goal) return;
+    let live = true;
+    fetch("/api/callback-line", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ goal }) })
+      .then((r) => r.json())
+      .then((d: { german?: string }) => live && d.german && setGerman(d.german))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [goal]);
+  return (
+    <>
+      <p className="section-label">IF THEY CALL BACK</p>
+      <div className="list-section report-group callback-card">
+        <p>They can see your number and may call you back. It will likely be in German. You can say:</p>
+        <p className="callback-line" lang="de">
+          &ldquo;Hallo, hier ist {userName || "…"}. Sie haben mich angerufen? Entschuldigung, ich spreche kaum Deutsch. Sprechen Sie Englisch?&rdquo;
+        </p>
+        {goal && (
+          <>
+            <p className="callback-label">What Doch wanted to ask:</p>
+            {german ? (
+              <p className="callback-line" lang="de">&ldquo;{german}&rdquo;</p>
+            ) : (
+              <p className="callback-line muted">{goal}</p>
+            )}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function CallReport({
+  call,
+  userName,
+  done,
+  again,
+  retrySummary,
+}: {
+  call: FinishedCall;
+  userName: string;
+  done: () => void;
+  again: () => void;
+  retrySummary: () => void;
+}) {
   const [showTranscript, setShowTranscript] = useState(false);
   const talked = call.endReason === "completed";
   const summary = talked ? call.summary : undefined;
   const writing = talked && call.summaryState === "pending";
+  const stuck = stuckStage(call);
+  const information = call.plan.callType === "information";
   const answers = call.timeline.filter((i): i is QuestionItem => i.kind === "question");
   const lines = call.timeline.filter((i) => i.kind === "line" && i.final);
   // Prefer ElevenLabs' record: it follows the call into English and doesn't drop lines.
   const record = call.record ?? [];
-  const title = summary ? summary.headline : reportTitle[call.endReason];
-  const meta = summary
-    ? summary.detail || `With ${call.plan.contactName}`
-    : talked
-      ? `With ${call.plan.contactName} · ${formatTime(call.durationSec)}`
-      : call.endReason === "failed" || call.endReason === "error"
-        ? call.error || "Nothing was shared."
-        : call.endReason === "closed" || call.endReason === "phone-menu" || call.endReason === "queue-timeout"
-          ? pickupReport[call.endReason].line
-          : "Nothing was shared.";
+  const title = stuck ? stageReport[stuck].title : summary ? summary.headline : reportTitle[call.endReason];
+  const meta = stuck
+    ? stageReport[stuck].line
+    : summary
+      ? summary.detail || `With ${call.plan.contactName}`
+      : talked
+        ? `With ${call.plan.contactName} · ${formatTime(call.durationSec)}`
+        : call.endReason === "failed" || call.endReason === "error"
+          ? call.error || "Nothing was shared."
+          : call.endReason === "closed" || call.endReason === "phone-menu" || call.endReason === "queue-timeout"
+            ? pickupReport[call.endReason].line
+            : "Nothing was shared.";
+
+  const agreed = summary?.agreed ?? [];
+  const learned = summary?.learned ?? [];
+  const agreedSection = agreed.length > 0 && (
+    <>
+      <p className="section-label">WHAT WAS AGREED</p>
+      <ReportList items={agreed} />
+    </>
+  );
+  const learnedSection = learned.length > 0 && (
+    <>
+      <p className="section-label">WHAT THEY TOLD YOU</p>
+      <ReportList items={learned} />
+    </>
+  );
+  // Doch always says the user's name in its opening, so it's always shared once the call connected.
+  const shared = summary ? (summary.shared.some((s) => /name/i.test(s)) ? summary.shared : ["Your name", ...summary.shared]) : [];
+  const declined = stuck === "declined-ai" || stuck === "declined-recording";
+  // Calling straight back after a hang-up or a missed call can look like spam.
+  const spamNote = stuck !== null || call.endReason === "no-answer" || call.endReason === "busy";
+
   return (
     <Shell>
       <main className="screen-scroll report-scroll">
@@ -708,7 +805,8 @@ export function CallReport({ call, done, again, retrySummary }: { call: Finished
           <p>{meta}</p>
           <StatusPill>{callOutcome(call).pill}</StatusPill>
         </div>
-        {summary?.appointment && (
+        {mayCallBack(call) && <CallbackCard goal={call.plan.goal} userName={userName} />}
+        {summary?.appointment && !stuck && (
           <div className="list-section appointment-card">
             <span>
               <small>APPOINTMENT</small>
@@ -724,59 +822,70 @@ export function CallReport({ call, done, again, retrySummary }: { call: Finished
         )}
         {talked && (
           <>
-            <p className="section-label">WHAT WAS AGREED</p>
             {writing ? (
-              <div className="list-section report-group muted writing-row">
-                <span className="pulse-dot" />
-                <p>Writing the summary from the call…</p>
-              </div>
-            ) : summary ? (
-              summary.agreed.length > 0 ? (
-                <ReportList items={summary.agreed} />
-              ) : (
-                <div className="list-section report-group muted">
-                  <p>Nothing was agreed on this call.</p>
+              <>
+                <p className="section-label">SUMMARY</p>
+                <div className="list-section report-group muted writing-row">
+                  <span className="pulse-dot" />
+                  <p>Writing the summary from the call…</p>
                 </div>
-              )
+              </>
+            ) : summary ? (
+              !stuck &&
+              (agreed.length === 0 && learned.length === 0 ? (
+                <>
+                  <p className="section-label">WHAT WAS AGREED</p>
+                  <div className="list-section report-group muted">
+                    <p>Nothing was agreed on this call.</p>
+                  </div>
+                </>
+              ) : information ? (
+                <>
+                  {learnedSection}
+                  {agreedSection}
+                </>
+              ) : (
+                <>
+                  {agreedSection}
+                  {learnedSection}
+                </>
+              ))
             ) : (
-              <div className="list-section report-group muted">
-                <p>Couldn&apos;t write the summary. Everything that was said is in the transcript below.</p>
-                <button className="text-link inline-link" type="button" onClick={retrySummary}>
-                  Try again
-                </button>
-              </div>
+              <>
+                <p className="section-label">SUMMARY</p>
+                <div className="list-section report-group muted">
+                  <p>Couldn&apos;t write the summary. Everything that was said is in the transcript below.</p>
+                  <button className="text-link inline-link" type="button" onClick={retrySummary}>
+                    Try again
+                  </button>
+                </div>
+              </>
             )}
-            {summary && summary.nextSteps.length > 0 && (
+            {summary && !stuck && summary.nextSteps.length > 0 && (
               <>
                 <p className="section-label">WHAT HAPPENS NEXT</p>
                 <ReportList items={summary.nextSteps} />
               </>
             )}
             <p className="section-label">WHAT DOCH SHARED</p>
-            {summary ? (
-              <div className="list-section report-group simple-rows">
-                {summary.shared.map((item, i) => (
+            <div className="list-section report-group simple-rows">
+              {summary ? (
+                shared.map((item, i) => (
                   <p key={i}>
                     <span className="shared-item">{item}</span>
                   </p>
-                ))}
-                <p>
-                  <span>Your mobile number</span>
-                  <strong>As caller ID</strong>
-                </p>
-              </div>
-            ) : (
-              <div className="list-section report-group simple-rows">
+                ))
+              ) : (
                 <p>
                   <span>Allowed</span>
                   <strong>{call.plan.facts || "Your name"}</strong>
                 </p>
-                <p>
-                  <span>Your mobile number</span>
-                  <strong>As caller ID</strong>
-                </p>
-              </div>
-            )}
+              )}
+              <p>
+                <span>Your mobile number</span>
+                <strong>As caller ID</strong>
+              </p>
+            </div>
           </>
         )}
         {answers.length > 0 && (
@@ -814,12 +923,18 @@ export function CallReport({ call, done, again, retrySummary }: { call: Finished
             )}
           </>
         )}
+        {spamNote && !declined && <div className="report-note-space" aria-hidden="true" />}
       </main>
       <div className="report-action">
-        <PrimaryButton onClick={again}>{talked ? "Call again" : "Try again"}</PrimaryButton>
-        <button className="text-link" type="button" onClick={done}>
-          Done
-        </button>
+        <PrimaryButton onClick={done}>Done</PrimaryButton>
+        {!declined && (
+          <>
+            <button className="text-link" type="button" onClick={again}>
+              {talked ? "Call again" : "Try again"}
+            </button>
+            {spamNote && <p className="supporting report-spam-note">Calling straight back can look like spam. Try again later today.</p>}
+          </>
+        )}
       </div>
     </Shell>
   );

@@ -1,11 +1,17 @@
 // After a call: Claude reads the transcript and writes what was agreed, what Doch shared
 // and what happens next. Strictly from the transcript, never invented.
 
+// How far the call got. Code, not the model, turns this into the headline when the call
+// didn't get anywhere, so the report never makes up a reason (fix 5, User 1 and User 2, 16 Oct).
+export type CallStage = "intro" | "declined-ai" | "declined-recording" | "no-outcome" | "reached";
+
 export type CallSummary = {
   outcome: "done" | "follow-up" | "not-done";
+  stage: CallStage;
   headline: string; // e.g. "Technician booked"
   detail: string; // e.g. "Thu 15 Oct, 10:00" or one short sentence
   agreed: string[];
+  learned: string[]; // facts the business said, e.g. "Gel nails cost €35"
   shared: string[]; // personal details Doch actually said
   nextSteps: string[];
   userAnswers: string[];
@@ -16,6 +22,7 @@ export type SummaryInput = {
   userName: string;
   business: string;
   goal: string;
+  callType?: string; // "appointment", "information", "other" or empty
   allowedFacts: string;
   times?: string;
   today: string;
@@ -35,23 +42,32 @@ Refer to the user by their full name or as "you", never by surname alone.
 The user can approve things during the call (listed under "Questions Doch asked the user"). An approval there counts as accepted,
 even if it falls outside the times or details in the original plan. Never call something unconfirmed just because it differs from the plan.
 An appointment is confirmed when both sides agreed to it on the call; outcome "done" if the goal was reached that way.
-Doch opens every call by asking if it's fine that it is an AI and the call is recorded. If they said no to that, or didn't want to talk to an AI,
-the outcome is "not-done", the headline is "Declined an AI call", the detail says in their words why, and the next step is "Call them yourself".`;
+On an information call the goal is reached when they gave the answer, even if nothing was agreed.
+Doch opens every call by saying it is an AI assistant and asking if it may record the call. Pick the stage carefully:
+"intro" if they hung up or the call ended before they answered that opening; "declined-ai" if they didn't want to talk to an AI;
+"declined-recording" if they only refused the recording; "no-outcome" if they agreed to the recording but the call ended before
+anything was agreed or answered; "reached" for everything else. Never give a reason for a hang-up or a refusal that they didn't say.`;
 
 const TOOL = {
   name: "report",
   description: "The after-call report shown to the user.",
   input_schema: {
     type: "object",
-    required: ["outcome", "headline", "detail", "agreed", "shared", "nextSteps", "userAnswers", "appointment"],
+    required: ["outcome", "stage", "learned", "headline", "detail", "agreed", "shared", "nextSteps", "userAnswers", "appointment"],
     properties: {
       outcome: {
         type: "string",
         enum: ["done", "follow-up", "not-done"],
         description: "done: the goal was reached. follow-up: partly, or someone still has to do something. not-done: the goal wasn't reached.",
       },
+      stage: {
+        type: "string",
+        enum: ["intro", "declined-ai", "declined-recording", "no-outcome", "reached"],
+        description: "How far the call got. See the rules in the system prompt.",
+      },
       headline: { type: "string", description: "2 to 5 words saying what happened, e.g. 'Technician booked', 'Invoice on its way', 'No appointment yet'." },
       detail: { type: "string", description: "The key fact in a few words, e.g. 'Thu 15 Oct, 10:00', or one short sentence if there is no date." },
+      learned: { type: "array", items: { type: "string" }, description: "Each fact the business told Doch that the user wanted to know or will find useful, one short sentence each, with numbers, prices, times and names exactly as said, e.g. 'Gel nails cost €35 and take about 45 minutes', 'Open Saturdays 10:00 to 16:00'. Only what they actually said. Not things that were agreed (those go in agreed). Empty if none." },
       agreed: { type: "array", items: { type: "string" }, description: "Each thing both sides agreed, one short sentence each. Don't mention offers that were turned down or never booked. Include reference or ticket numbers exactly as said. Empty if nothing was agreed." },
       shared: { type: "array", items: { type: "string" }, description: "Each personal detail Doch actually said out loud on the call, as the transcript shows it, e.g. 'Name', 'Address: Linienstraße 12'. A detail Doch was only allowed to share but never said (for example an email address nobody asked for) does not count. Empty if none." },
       nextSteps: { type: "array", items: { type: "string" }, description: "What happens next and who does it, e.g. 'The technician comes Thu 15 Oct at 10:00', 'You get the invoice by email by Friday', 'Call back to confirm'. Empty if nothing." },
@@ -70,6 +86,8 @@ const TOOL = {
   },
 } as const;
 
+const STAGES: CallStage[] = ["intro", "declined-ai", "declined-recording", "no-outcome", "reached"];
+
 export async function summarise(input: SummaryInput): Promise<CallSummary> {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is missing.");
   // With live captions, the German is what was said and the English is our machine translation.
@@ -80,6 +98,7 @@ export async function summarise(input: SummaryInput): Promise<CallSummary> {
   const user = `Today is ${input.today}.
 Doch called ${input.business} on behalf of ${input.userName}.
 The goal: ${input.goal || "not given"}
+Call type: ${input.callType || "not given"}
 Details Doch was allowed to share: ${input.allowedFacts || "only the name"}
 Times the user said work before the call: ${input.times || "not given"}
 Questions Doch asked the user during the call:
@@ -120,6 +139,8 @@ ${transcript || "(empty)"}`;
   const list = (v: unknown) => (Array.isArray(v) ? v.map(String).map((s) => s.trim()).filter(Boolean) : []);
   return {
     outcome: out.outcome === "done" || out.outcome === "follow-up" ? out.outcome : "not-done",
+    stage: STAGES.includes(out.stage as CallStage) ? (out.stage as CallStage) : "reached",
+    learned: list(out.learned),
     headline: String(out.headline ?? "Call finished").trim(),
     detail: String(out.detail ?? "").trim(),
     agreed: list(out.agreed),

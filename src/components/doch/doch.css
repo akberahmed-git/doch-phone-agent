@@ -468,3 +468,10 @@
 /* Room for the pill, so captions stay above it */
 .live-screen .captions { padding-bottom: 76px; }
 .live-screen .latest-pill { bottom: 66px; }
+
+/* Report: "If they call back" card and the spam note (fixes 5 and 6) */
+.callback-card .callback-line { color: var(--ink); font-weight: 600; }
+.callback-card .callback-line.muted { color: var(--muted); font-weight: 400; }
+.callback-card .callback-label { margin-top: 12px; color: var(--muted); font-size: 13px; }
+.report-spam-note { margin: 2px 12px 0; text-align: center; }
+.report-note-space { height: 48px; }
