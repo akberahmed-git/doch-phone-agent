@@ -40,6 +40,7 @@ export type QuestionItem = {
   id: string;
   questionEn: string;
   questionDe: string;
+  why?: string; // why Doch asked instead of deciding itself (explain choices)
   options: string[];
   expiresAt: string;
   state: "pending" | "answered" | "timeout";

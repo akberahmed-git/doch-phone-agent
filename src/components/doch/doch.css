@@ -204,6 +204,12 @@
 .ask-overlay .sheet-backdrop { background: rgb(0 0 0 / 32%); cursor: default; }
 .question-sheet { z-index: 2; max-height: calc(100% - 40px); overflow-y: auto; padding: 0 16px 18px; scrollbar-width: none; }
 .question-sheet h2 { margin-top: 14px; padding: 0; font-size: 27px; line-height: 1.12; }
+/* Explain choices: why Doch asked or decided something */
+.why-line { margin-top: 8px; color: var(--ink); font-size: 14px; line-height: 1.4; font-style: normal; }
+.needs-answer em.why-line { color: var(--muted); }
+.decision-row strong { display: block; font-weight: 600; }
+.why-note { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; font-weight: 400; }
+.decision-row small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .they-said { margin-top: 10px; color: #55555a; font-size: 14px; line-height: 1.4; font-style: italic; }
 .hold-line { margin-top: 8px; color: #66666b; font-size: 15px; line-height: 1.4; }
 .waiting { margin-top: 18px; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }

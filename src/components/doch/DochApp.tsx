@@ -232,6 +232,8 @@ export default function DochApp() {
             callType: saved.plan.callType ?? "",
             allowedFacts: saved.plan.facts,
             times: saved.plan.times,
+            fallback: saved.plan.ifNotPossible ?? "",
+            secrets: saved.plan.secrets ?? "",
             today: new Date().toDateString(),
             // Lets the server find this call's transcript in ElevenLabs.
             startedAt: Number(saved.id),

@@ -56,6 +56,13 @@ call_id: { type: "string", dynamic_variable: "call_id" },
           type: "string",
           description: "What the business asked or said, in German, as close to their words as possible.",
         },
+        why_en: {
+          type: "string",
+          description:
+            "One short line in plain English on why you're asking the user instead of deciding yourself, tied to their plan. " +
+            "E.g. 'They offered Thu 10:00, which isn't in your times', 'They asked for your email, which you didn't clear', " +
+            "'This is an information call, so I don't book without you'. Only reasons that are true for this call.",
+        },
         options: {
           type: "array",
           description:

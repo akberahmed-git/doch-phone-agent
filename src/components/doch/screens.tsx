@@ -371,13 +371,14 @@ export function PlanSheet({
             {plan.callType === "information" && !plan.times ? (
               <p>
                 <span>Times</span>
-                <strong>None, information only. If they offer an appointment, Doch asks you first.</strong>
+                <strong>None. You only want information, so Doch won&apos;t book anything on its own. If they offer an appointment, it asks you first.</strong>
               </p>
             ) : (
               <>
                 <p>
                   <span>Can agree to</span>
                   <strong className={plan.times ? "" : "missing"}>{plan.times || "Nothing, Doch will check with you"}</strong>
+                  {plan.times && <small className="why-note">Only the times you gave. Anything else, Doch asks you first.</small>}
                 </p>
                 <p>
                   <span>If they can&apos;t do your times</span>
@@ -413,7 +414,7 @@ export function PlanSheet({
             <ToggleRow label="Mobile number" note="Shown as caller ID" locked />
             <p className="full-note">Never shared: date of birth, insurance or bank details.</p>
           </div>
-          <p className="sheet-note">If they ask for anything else, Doch pauses and asks you.</p>
+          <p className="sheet-note">If they ask for anything else, Doch pauses and asks you, and tells you why. After the call, the report explains each choice it made.</p>
           <p className="test-note">Test mode: until the voice briefing is connected, these details come from “Change something”. Doch reads them in English and speaks German.</p>
         </div>
         <div className="sheet-actions">
@@ -889,10 +890,23 @@ export function CallReport({
             </div>
           </>
         )}
+        {(summary?.decisions?.length ?? 0) > 0 && (
+          <>
+            <p className="section-label">WHY DOCH DID WHAT IT DID</p>
+            <div className="list-section report-group">
+              {summary!.decisions.map((d, i) => (
+                <p className="decision-row" key={i}>
+                  <strong>{d.what}</strong>
+                  <small>{d.why}</small>
+                </p>
+              ))}
+            </div>
+          </>
+        )}
         {answers.length > 0 && (
           <>
             <p className="section-label">YOUR ANSWERS DURING THE CALL</p>
-            <ReportList items={answers.map((q) => `${q.questionEn} → ${q.state === "answered" && q.answer ? q.answer : "No answer (Doch said you'd get back to them)"}`)} />
+            <ReportList items={answers.map((q) => `${q.questionEn} → ${q.state === "answered" && q.answer ? q.answer : "No answer (Doch said you'd get back to them)"}${q.why ? `. Asked because: ${q.why}` : ""}`)} />
           </>
         )}
         {talked && (

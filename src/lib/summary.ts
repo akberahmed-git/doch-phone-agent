@@ -15,6 +15,8 @@ export type CallSummary = {
   shared: string[]; // personal details Doch actually said
   nextSteps: string[];
   userAnswers: string[];
+  // Explain choices: each thing Doch decided on its own, and why, tied to the plan or to what they said.
+  decisions: Array<{ what: string; why: string }>;
   appointment: { date: string; time: string; what: string } | null; // date as YYYY-MM-DD, time as HH:MM
 };
 
@@ -25,6 +27,9 @@ export type SummaryInput = {
   callType?: string; // "appointment", "information", "other" or empty
   allowedFacts: string;
   times?: string;
+  // What Doch does if none of the times work: "earliest" takes the earliest, otherwise it checks with the user.
+  fallback?: string;
+  secrets?: string; // what Doch must never mention
   today: string;
   lines: Array<{ speaker: "business" | "doch"; german: string; english?: string }>;
   // "elevenlabs": Doch's own record of the call, can switch between German and English.
@@ -46,14 +51,21 @@ On an information call the goal is reached when they gave the answer, even if no
 Doch opens every call by saying it is an AI assistant and asking if it may record the call. Pick the stage carefully:
 "intro" if they hung up or the call ended before they answered that opening; "declined-ai" if they didn't want to talk to an AI;
 "declined-recording" if they only refused the recording; "no-outcome" if they agreed to the recording but the call ended before
-anything was agreed or answered; "reached" for everything else. Never give a reason for a hang-up or a refusal that they didn't say.`;
+anything was agreed or answered; "reached" for everything else. Never give a reason for a hang-up or a refusal that they didn't say.
+Decisions: list each choice Doch made on its own during the call, with why. For example: turning down or not agreeing to a time,
+not sharing a detail, not booking on an information call, taking the earliest slot, switching to English, ending the call.
+Questions Doch asked the user are already shown to them with their own reason, so never list asking the user as a decision. The why must point to something real: the user's plan (their times, the call type, the details they cleared,
+what not to mention, what to do if no time works), an answer the user gave during the call, or what the business said.
+Write "what" as a few words in the past tense ("Said no to Tue 14:30") and "why" as one short sentence ("It's outside the times you gave.").
+Don't list ordinary steps every call has (introducing itself, asking to record, saying goodbye) unless something happened there.
+If Doch made a choice that the plan doesn't explain, say so plainly instead of inventing a reason. Empty if there were no choices.`;
 
 const TOOL = {
   name: "report",
   description: "The after-call report shown to the user.",
   input_schema: {
     type: "object",
-    required: ["outcome", "stage", "learned", "headline", "detail", "agreed", "shared", "nextSteps", "userAnswers", "appointment"],
+    required: ["outcome", "stage", "learned", "headline", "detail", "agreed", "shared", "nextSteps", "userAnswers", "decisions", "appointment"],
     properties: {
       outcome: {
         type: "string",
@@ -72,6 +84,18 @@ const TOOL = {
       shared: { type: "array", items: { type: "string" }, description: "Each personal detail Doch actually said out loud on the call, as the transcript shows it, e.g. 'Name', 'Address: Linienstraße 12'. A detail Doch was only allowed to share but never said (for example an email address nobody asked for) does not count. Empty if none." },
       nextSteps: { type: "array", items: { type: "string" }, description: "What happens next and who does it, e.g. 'The technician comes Thu 15 Oct at 10:00', 'You get the invoice by email by Friday', 'Call back to confirm'. Empty if nothing." },
       userAnswers: { type: "array", items: { type: "string" }, description: "Questions Doch asked the user during the call and their answers, as 'Question → answer'. Empty if none." },
+      decisions: {
+        type: "array",
+        description: "Each choice Doch made on its own, with why. See the rules in the system prompt. Empty if none.",
+        items: {
+          type: "object",
+          required: ["what", "why"],
+          properties: {
+            what: { type: "string", description: "A few words, past tense, e.g. 'Said no to Tue 14:30', 'Didn't share your email', 'Booked Fri 15:30'." },
+            why: { type: "string", description: "One short sentence tied to the plan, your answer or what they said, e.g. 'It's outside the times you gave.'" },
+          },
+        },
+      },
       appointment: {
         type: ["object", "null"],
         description: "Only if an appointment or visit was clearly agreed and confirmed by both sides. Null otherwise.",
@@ -101,6 +125,8 @@ The goal: ${input.goal || "not given"}
 Call type: ${input.callType || "not given"}
 Details Doch was allowed to share: ${input.allowedFacts || "only the name"}
 Times the user said work before the call: ${input.times || "not given"}
+If none of those times work: ${input.fallback === "earliest" ? "take the earliest they offer" : "check with the user first"}
+Never mention: ${input.secrets || "nothing listed"}
 Questions Doch asked the user during the call:
 ${answers}
 
@@ -147,6 +173,12 @@ ${transcript || "(empty)"}`;
     shared: list(out.shared),
     nextSteps: list(out.nextSteps),
     userAnswers: list(out.userAnswers),
+    decisions: Array.isArray(out.decisions)
+      ? out.decisions
+          .map((d) => ({ what: String((d as { what?: unknown })?.what ?? "").trim(), why: String((d as { why?: unknown })?.why ?? "").trim() }))
+          .filter((d) => d.what && d.why)
+          .slice(0, 8)
+      : [],
     appointment:
       out.appointment && typeof out.appointment === "object" && /^\d{4}-\d{2}-\d{2}$/.test(String(out.appointment.date ?? ""))
         ? { date: String(out.appointment.date), time: String(out.appointment.time ?? ""), what: String(out.appointment.what ?? "") }

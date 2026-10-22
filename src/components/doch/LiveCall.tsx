@@ -78,6 +78,7 @@ function QuestionCard({ item, businessLabel }: { item: QuestionItem; businessLab
       <span>
         <small>{businessLabel}</small>
         <strong>{item.questionEn}</strong>
+        {item.why && <em className="why-line">Why Doch asked: {item.why}</em>}
         {item.state === "answered" && item.answer && <em>You: {item.answer}</em>}
       </span>
       <StatusPill>{pill}</StatusPill>
@@ -357,6 +358,7 @@ function QuestionSheet({
         <div className="grabber" />
         <StatusPill>Needs you</StatusPill>
         <h2>{question.questionEn}</h2>
+        {question.why && <p className="why-line">Why Doch is asking: {question.why}</p>}
         {question.questionDe && <p className="they-said">They said: “{question.questionDe}”</p>}
         <p className="hold-line">Doch is holding the line: “Einen Moment bitte.”</p>
         <div className="waiting">

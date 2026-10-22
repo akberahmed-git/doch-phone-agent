@@ -20,7 +20,7 @@ export type CaptionEvent =
   | { type: "status"; status: string; at: string }
   | { type: "error"; message: string; at: string }
   // Doch needs the user: shown as the "Needs you" sheet.
-  | { type: "question"; id: string; questionEn: string; questionDe: string; options: string[]; expiresAt: string; at: string }
+  | { type: "question"; id: string; questionEn: string; questionDe: string; why?: string; options: string[]; expiresAt: string; at: string }
   // The question was answered (or timed out); the sheet closes.
   | { type: "answered"; id: string; answer: string | null; at: string };
 

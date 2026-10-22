@@ -14,6 +14,7 @@ type Body = {
   call_id?: string;
   question_en?: string;
   question_de?: string;
+  why_en?: string; // why Doch is asking instead of deciding (explain choices)
   options?: string[] | string;
 };
 
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
   }
   const questionEn = (body.question_en ?? "").trim() || "Doch needs your answer.";
   const questionDe = (body.question_de ?? "").trim();
+  const why = (body.why_en ?? "").trim().slice(0, 200);
   const rawOptions = Array.isArray(body.options)
     ? body.options
     : String(body.options ?? "").split(/\s*[|;\n]\s*/);
@@ -40,7 +42,7 @@ export async function POST(request: Request) {
   await publishSafe(callId, { type: "status", status: `Needs you: "${questionEn}"`, at: new Date().toISOString() });
   let answer: string | null = null;
   try {
-    answer = await askUser(callId, questionEn, questionDe, options);
+    answer = await askUser(callId, questionEn, questionDe, options, why);
   } catch (err) {
     console.error("[proof/ask]", err instanceof Error ? err.message : err);
   }

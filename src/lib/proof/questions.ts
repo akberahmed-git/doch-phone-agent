@@ -12,7 +12,7 @@ const POLL_MS = 500;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function askUser(callId: string, questionEn: string, questionDe: string, options: string[]): Promise<string | null> {
+export async function askUser(callId: string, questionEn: string, questionDe: string, options: string[], why = ""): Promise<string | null> {
   // If Doch asks again while a question is still on screen (it did this twice in parallel in the
   // 15 Oct pilot), don't show a second card: wait for the answer to the one already open.
   const open = check(
@@ -38,6 +38,7 @@ export async function askUser(callId: string, questionEn: string, questionDe: st
     id,
     questionEn,
     questionDe,
+    why,
     options: options.slice(0, 3),
     expiresAt,
     at: new Date(now).toISOString(),

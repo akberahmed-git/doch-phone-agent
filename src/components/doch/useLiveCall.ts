@@ -166,6 +166,7 @@ function reduce(s: LiveCallState, e: CaptionEvent): LiveCallState {
             id: e.id,
             questionEn: e.questionEn,
             questionDe: e.questionDe,
+            why: e.why ?? "",
             options: e.options,
             expiresAt: e.expiresAt,
             state: open ? "pending" : "timeout",
