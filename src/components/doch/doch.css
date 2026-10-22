@@ -390,15 +390,13 @@
 .verify-waiting { justify-content: center; }
 .verify-note { margin: 14px 5px 0; }
 .verify-done { margin-top: 30px; }
-.verify-footer { margin-top: auto; text-align: center; }
 .setup-error { margin-top: auto; margin-bottom: 10px; }
 .setup-error + .primary-button { margin-top: 0 !important; }
-.verify-steps { margin: 30px 0 0; padding: 16px 18px 16px 36px; border-radius: 14px; background: var(--canvas); font-size: 15px; line-height: 1.4; }
-.verify-steps li + li { margin-top: 8px; }
-.verify-notes { margin: 14px 5px 24px; }
+.verify-notes { margin: 16px 0 24px; }
 .setup-step .verify-notes .supporting { margin: 0; }
 .setup-step .verify-notes .supporting + .supporting { margin-top: 8px; }
-.verify-tip { color: var(--ink) !important; }
+.setup-step .verify-tip { margin: 16px 0 24px; }
+.setup-step > .verify-bottom-link { margin-top: auto; }
 .verify-retry { font-variant-numeric: tabular-nums; }
 .setup-step > .primary-button + .text-link { margin-top: 10px; }
 

@@ -168,12 +168,13 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
         ? FAIL_COPY[reason].body
         : phase === "calling"
           ? countingDown
-            ? `Remember the 6-digit code below. Your phone rings in ${ringsIn} ${ringsIn === 1 ? "second" : "seconds"} and asks you to type it on your keypad.`
+            ? `Remember the 6‑digit code below. Your phone rings in ${ringsIn} ${ringsIn === 1 ? "second" : "seconds"} and asks you to type it on your keypad.`
             : `We're calling ${formatPhone(mobile)}. Answer, tap Keypad and type the code below.`
-          : "Doch calls businesses from your number, so we check it's yours.";
+          : "Doch calls businesses from your number, so we check it's yours. Tap below for a 6‑digit code. Then we call you and you type it on your keypad.";
 
   const showCode = phase === "calling" && code;
-  const showSteps = phase === "idle" || phase === "starting";
+  const beforeCall = phase === "idle" || phase === "starting";
+  const speakerTip = "Tip: put the call on speaker so you can see the code.";
 
   return (
     <div className="setup-step">
@@ -183,13 +184,7 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
         <p className="intro">{intro}</p>
       </div>
 
-      {showSteps && (
-        <ol className="verify-steps">
-          <li>Tap the button below and a 6-digit code appears here.</li>
-          <li>A few seconds later we call {formatPhone(mobile)}.</li>
-          <li>Answer, tap Keypad and type the code.</li>
-        </ol>
-      )}
+      {beforeCall && <p className="supporting verify-tip">{speakerTip}</p>}
 
       {showCode && (
         <>
@@ -203,10 +198,10 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
         </>
       )}
 
-      {(showSteps || showCode) && (
+      {showCode && (
         <div className="verify-notes">
-          <p className="supporting verify-tip">Tip: put the call on speaker so you can come back to this screen.</p>
-          <p className="supporting">The call is a short automated message in English. It only checks the number is yours.</p>
+          <p className="supporting">It&apos;s a short automated call in English.</p>
+          <p className="supporting">{speakerTip}</p>
         </div>
       )}
 
@@ -234,11 +229,9 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
         </PrimaryButton>
       ) : phase === "verified" ? (
         <PrimaryButton onClick={next}>Continue</PrimaryButton>
-      ) : (
-        <p className="supporting verify-footer">This screen moves on by itself once it worked.</p>
-      )}
+      ) : null}
 
-      <button className="text-link" type="button" onClick={changeNumber}>
+      <button className={phase === "calling" ? "text-link verify-bottom-link" : "text-link"} type="button" onClick={changeNumber}>
         Wrong number? Change it
       </button>
     </div>
