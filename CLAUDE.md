@@ -42,3 +42,4 @@ Solo portfolio project by Akber. Hard stop Sun 1 Nov 2026. Keep scope tight.
 - `npm run build` check it builds before pushing
 - `npm run lint` check the code
 - `npm run test:names` check the no-article rule for business names
+- Claude Code hook: before Claude Code commits or pushes, `.claude/hooks/check-before-commit.mjs` runs lint and the tests and blocks the commit if either fails
