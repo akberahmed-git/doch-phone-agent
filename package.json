@@ -11,7 +11,8 @@
     "briefing:sync": "node scripts/sync-briefing-fields.mjs",
     "input:sync": "node scripts/sync-input-tool.mjs",
     "goodbye:make": "node scripts/make-goodbye.mjs",
-    "reset:number": "node scripts/reset-number.mjs"
+    "reset:number": "node scripts/reset-number.mjs",
+    "test:names": "node --experimental-strip-types --test scripts/test-german-name.mjs"
   },
   "dependencies": {
     "@elevenlabs/react": "1.15.2",

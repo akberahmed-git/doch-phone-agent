@@ -8,7 +8,7 @@ import type { CallSummary } from "@/lib/summary";
 export type Plan = {
   contactName: string; // shown in the app, e.g. "Hausverwaltung Müller"
   phone: string; // +49…
-  germanName: string; // with article, e.g. "der Hausverwaltung Müller"
+  germanName: string; // said word for word, never with an article, e.g. "Hausverwaltung Müller"
   connection: string; // e.g. "Tenant at Beispielstraße 12"; empty = first contact
   personal: boolean; // someone the user knows (partner, friend), not a business
   goal: string;

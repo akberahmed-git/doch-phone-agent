@@ -26,6 +26,7 @@ import {
 import type { FinishedCall, Plan, Profile, SampleReportKind } from "./types";
 import type { MainScreen } from "./ui";
 import { useLiveCall } from "./useLiveCall";
+import { stripArticle } from "@/lib/germanName";
 
 type Screen = "setup" | MainScreen | "live" | "report";
 
@@ -129,7 +130,10 @@ export default function DochApp() {
     // v2: plan fields switched from German to English, so older saved plans are dropped.
     setPlan(load("doch.plan.v2", defaultPlan));
     // Only this browser's own contacts. The sample ones show on Contacts only with "Show sample calls" on.
-    setContacts(load<{ list: ContactInfo[] }>("doch.contacts", { list: [] }).list.filter((c) => !c.sample));
+    setContacts(load<{ list: ContactInfo[] }>("doch.contacts", { list: [] })
+        .list.filter((c) => !c.sample)
+        // Contacts saved before the no-article rule may still say "der …".
+        .map((c) => ({ ...c, german: stripArticle(c.german) })));
     setShowSamples(load<{ on: boolean }>("doch.samples", { on: false }).on);
     // A summary still "pending" from a closed tab will never arrive: offer Try again instead.
     setCalls(load<{ list: FinishedCall[] }>("doch.calls", { list: [] }).list.map((c) => (c.summaryState === "pending" ? { ...c, summaryState: "failed" } : c)));

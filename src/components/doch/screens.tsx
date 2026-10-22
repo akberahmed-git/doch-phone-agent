@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChoiceField, PhoneField, SelectField, TextField, useValidation } from "./fields";
 import { Transcript } from "./LiveCall";
 import { CONSENT_QUESTION, callReason, firstLine } from "@/lib/opening";
+import { stripArticle } from "@/lib/germanName";
 import { VerifyStep, useVerification } from "./VerifyStep";
 import { PROXY_OPTIONS, emailError, formatAddress, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, requiredError } from "./validation";
 import type { FinishedCall, Plan, Profile, QuestionItem, SampleReportKind } from "./types";
@@ -398,7 +399,7 @@ export function PlanSheet({
           </div>
           <p className="section-label">WHAT DOCH WILL SAY FIRST</p>
           <div className="list-section opening-copy">
-            <em>“{firstLine(userName, false, plan.germanName || plan.contactName || "…", callReason(plan.goal))}”</em>
+            <em>“{firstLine(userName, false, stripArticle(plan.germanName || plan.contactName) || "…", callReason(plan.goal))}”</em>
             <p>Hello. This is {userName}&apos;s AI assistant. Have I reached {plan.contactName || "the right place"}?</p>
             <small>
               Then it gives the short reason and asks: “{CONSENT_QUESTION}” (Is it OK if I record the call?) If their greeting already names
@@ -461,8 +462,8 @@ export function EditPlanSheet({ plan, close, save, showErrors }: { plan: Plan; c
             label="How Doch says it (German)"
             value={draft.germanName}
             onChange={set("germanName")}
-            placeholder="der Hausverwaltung Müller"
-            hint="Doch says this word for word: “Bin ich hier richtig bei …?”"
+            placeholder="Hausverwaltung Müller"
+            hint="Doch says this word for word, with no der, die or das: “Bin ich richtig bei …?”"
             error={v.show("germanName") ? errors.germanName : null}
             onBlur={v.blur("germanName")}
           />
@@ -521,7 +522,7 @@ export function EditPlanSheet({ plan, close, save, showErrors }: { plan: Plan; c
             error={v.show("proxyOther") ? errors.proxyOther : null}
           />
         </div>
-        <PrimaryButton onClick={() => v.submit(container.current, () => save({ ...draft, contactName: draft.contactName.trim(), germanName: draft.germanName.trim() }))}>Save</PrimaryButton>
+        <PrimaryButton onClick={() => v.submit(container.current, () => save({ ...draft, contactName: draft.contactName.trim(), germanName: stripArticle(draft.germanName) }))}>Save</PrimaryButton>
       </div>
     </SheetFrame>
   );
@@ -947,14 +948,14 @@ export type ContactInfo = {
   phone: string; // "+49…"
   group: string;
   connection: string; // e.g. "Tenant at Beispielstraße 12", empty for a first contact
-  german: string; // name with article, what Doch says
+  german: string; // what Doch says, word for word, never with an article
   sample?: boolean; // made-up number, never copied into a plan
 };
 
 export const sampleContacts: ContactInfo[] = [
-  { name: "Hausverwaltung Müller", phone: "+49301234567", group: "Home", connection: "Tenant at Beispielstraße 12", german: "der Hausverwaltung Müller", sample: true },
-  { name: "Praxis Dr. Yilmaz", phone: "+49309876543", group: "Health", connection: "Patient", german: "der Praxis Dr. Yilmaz", sample: true },
-  { name: "Zahnarzt Praxis Nord", phone: "+49305550199", group: "Health", connection: "Patient", german: "der Zahnarzt Praxis Nord", sample: true },
+  { name: "Hausverwaltung Müller", phone: "+49301234567", group: "Home", connection: "Tenant at Beispielstraße 12", german: "Hausverwaltung Müller", sample: true },
+  { name: "Praxis Dr. Yilmaz", phone: "+49309876543", group: "Health", connection: "Patient", german: "Praxis Dr. Yilmaz", sample: true },
+  { name: "Zahnarzt Praxis Nord", phone: "+49305550199", group: "Health", connection: "Patient", german: "Zahnarzt Praxis Nord", sample: true },
   { name: "Saal Digital", phone: "+498966056700", group: "Other", connection: "Customer", german: "Saal Digital", sample: true },
 ];
 
@@ -1026,7 +1027,7 @@ export function ContactDetailSheet({ contact, close, call }: { contact: ContactI
         <p>
           <span>How Doch says it</span>
           <strong>{contact.german}</strong>
-          <small>Used in German: “Bin ich hier richtig bei {contact.german}?”</small>
+          <small>Used in German: “Bin ich richtig bei {contact.german}?”</small>
         </p>
       </div>
       {contact.sample && (
@@ -1073,7 +1074,7 @@ export function AddContactSheet({ close, save }: { close: () => void; save: (con
             value={name}
             onChange={(value) => {
               setName(value);
-              if (!germanTouched) setGermanName(value.trim() ? `der ${value.trim()}` : "");
+              if (!germanTouched) setGermanName(value.trim());
             }}
             error={v.show("name") ? errors.name : null}
             onBlur={v.blur("name")}
@@ -1089,15 +1090,15 @@ export function AddContactSheet({ close, save }: { close: () => void; save: (con
               setGermanTouched(true);
               setGermanName(value);
             }}
-            placeholder="der Praxis Dr. Atmaca"
-            hint="Check the article: der Praxis, der Hausverwaltung, dem Bürgeramt."
+            placeholder="Praxis Dr. Atmaca"
+            hint="Just the name, with no der, die or das. Doch says it word for word."
             error={v.show("german") ? errors.german : null}
             onBlur={v.blur("german")}
           />
         </div>
         <PrimaryButton
           onClick={() =>
-            v.submit(container.current, () => save({ name: name.trim(), phone, group, connection: connection.trim(), german: germanName.trim() }))
+            v.submit(container.current, () => save({ name: name.trim(), phone, group, connection: connection.trim(), german: stripArticle(germanName) }))
           }
         >
           Save contact

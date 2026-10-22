@@ -40,4 +40,5 @@ Solo portfolio project by Akber. Hard stop Sun 1 Nov 2026. Keep scope tight.
 ## Commands
 - `npm run dev` start locally
 - `npm run build` check it builds before pushing
-- `npm run lint` check the code (no tests yet)
+- `npm run lint` check the code
+- `npm run test:names` check the no-article rule for business names

@@ -8,6 +8,7 @@ import type { CaptionEvent } from "@/lib/proof/captions";
 import { PICKUP_ENDINGS } from "@/lib/proof/pickup";
 import { factsWithProfile, proxyReasonFor } from "./validation";
 import type { Address, EndReason, LineItem, LiveCallState, Plan, TimelineItem } from "./types";
+import { stripArticle } from "@/lib/germanName";
 
 const initialState: LiveCallState = {
   phase: "idle",
@@ -255,7 +256,7 @@ export function useLiveCall() {
           body: JSON.stringify({
             to: plan.phone.replace(/[\s()/-]/g, ""),
             userName,
-            businessName: plan.germanName || plan.contactName,
+            businessName: stripArticle(plan.germanName || plan.contactName),
             // Doch DE reads the "personal:" prefix and switches to its personal-call rules.
             relationship: plan.personal ? `personal: ${plan.connection.trim() || "someone the user knows"}` : plan.connection,
             callGoal: plan.goal,

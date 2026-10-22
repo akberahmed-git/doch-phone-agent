@@ -15,6 +15,7 @@ import { callbackToken, isGermanNumber, publicBaseUrl, requireEnv } from "@/lib/
 import { translator } from "@/lib/proof/translate";
 import { checkPass } from "@/lib/callerPass";
 import { isVerifiedCallerId } from "@/lib/twilio";
+import { stripArticle } from "@/lib/germanName";
 
 type Body = {
   to?: string;
@@ -101,7 +102,8 @@ export async function POST(request: Request) {
     }
     const dynamicVariables = {
       user_name: userName,
-      business_name: body.businessName || "der Hausverwaltung Muster",
+      // Never with an article: "bei Mimi Nails", not "bei der Mimi Nails".
+      business_name: stripArticle(body.businessName || "Hausverwaltung Muster"),
       // "keine" tells the prompt this is a first contact.
       relationship: body.relationship?.trim() || "keine",
       call_goal: body.callGoal || "Einen Termin für eine Wasserhahn-Reparatur vereinbaren.",
