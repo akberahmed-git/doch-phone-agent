@@ -506,19 +506,27 @@
    Colours are the coral and teal scales of the Two Voices system (coral-300 to 500, teal-300 to 500). */
 .welcome-art { flex: 1; min-height: 200px; margin: 0 -22px; display: flex; align-items: center; justify-content: center; }
 .welcome-art svg { width: 100%; max-width: 390px; height: auto; }
-/* The rings go out first, then the reply arrives line by line, like a call being answered. */
-.welcome-rings circle { transform-origin: 118px 164px; animation: welcome-ring .6s ease-out both; }
-.welcome-rings circle:nth-child(2) { animation-delay: .12s; }
-.welcome-rings circle:nth-child(3) { animation-delay: .24s; }
-.welcome-rings circle:nth-child(4) { animation-delay: .36s; }
-.welcome-reply > g { animation: welcome-line .4s ease-out both; }
-.welcome-reply > g:nth-child(1) { animation-delay: .7s; }
-.welcome-reply > g:nth-child(2) { animation-delay: .82s; }
-.welcome-reply > g:nth-child(3) { animation-delay: .94s; }
-.welcome-reply > g:nth-child(4) { animation-delay: 1.06s; }
-.welcome-reply > g:nth-child(5) { animation-delay: 1.18s; }
-@keyframes welcome-ring { from { opacity: 0; transform: scale(.85); } }
-@keyframes welcome-line { from { opacity: 0; transform: translateX(10px); } }
+/* Constant loop, 3.6s: a pulse runs out through the rings, then the reply arrives line by line,
+   holds, and clears for the next one. Like a call going out and being answered, over and over. */
+.welcome-rings circle { transform-origin: 118px 164px; animation: welcome-ring 3.6s ease-in-out infinite both; }
+.welcome-rings circle:nth-child(2) { animation-delay: .15s; }
+.welcome-rings circle:nth-child(3) { animation-delay: .3s; }
+.welcome-rings circle:nth-child(4) { animation-delay: .45s; }
+.welcome-reply > g { animation: welcome-line 3.6s ease-out infinite both; }
+.welcome-reply > g:nth-child(1) { animation-delay: .9s; }
+.welcome-reply > g:nth-child(2) { animation-delay: 1.02s; }
+.welcome-reply > g:nth-child(3) { animation-delay: 1.14s; }
+.welcome-reply > g:nth-child(4) { animation-delay: 1.26s; }
+.welcome-reply > g:nth-child(5) { animation-delay: 1.38s; }
+@keyframes welcome-ring {
+  0%, 30%, 100% { stroke-opacity: .55; transform: scale(1); }
+  12% { stroke-opacity: 1; transform: scale(1.04); }
+}
+@keyframes welcome-line {
+  0% { opacity: 0; transform: translateX(12px); }
+  12%, 70% { opacity: 1; transform: translateX(0); }
+  82%, 100% { opacity: 0; transform: translateX(0); }
+}
 @media (prefers-reduced-motion: reduce) { .welcome-rings circle, .welcome-reply > g { animation: none; } }
 .welcome-points { margin: 22px 0 0; padding: 0; display: grid; gap: 14px; list-style: none; }
 .welcome-points li { color: var(--ink-soft); font-size: 17px; line-height: 24px; }
