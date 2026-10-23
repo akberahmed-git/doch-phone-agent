@@ -423,7 +423,7 @@
 /* Setup */
 .setup-screen { background: var(--canvas-wash); }
 .setup-content { height: calc(100% - 28px); padding: 18px 22px 22px; display: flex; flex-direction: column; overflow-y: auto; }
-.setup-wordmark { display: block; }
+.setup-wordmark { display: flex; align-self: flex-start; }
 .step-dots { margin: 30px 0 43px; display: flex; gap: 7px; }
 .step-dots span { width: 6px; height: 6px; border-radius: 3px; background: rgb(118 98 80 / 25%); transition: width .3s; }
 .step-dots span.active { width: 22px; background: var(--primary); }
@@ -463,6 +463,16 @@
 /* Number verification */
 .verify-code { margin-top: 28px; padding: 24px 0; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-card); font-family: var(--font-display); font-size: 34px; line-height: 38px; font-weight: 600; letter-spacing: 6px; text-align: center; font-variant-numeric: tabular-nums; }
 .verify-waiting { justify-content: center; }
+/* Countdown to the verification call: a coral ring that empties */
+.verify-ring { position: relative; margin: 28px auto 0; display: grid; justify-items: center; }
+.verify-ring svg { width: 112px; height: 112px; transform: rotate(-90deg); }
+.verify-ring circle { fill: none; stroke-width: 6; }
+.verify-ring .ring-track { stroke: var(--yours-200); }
+.verify-ring .ring-fill { stroke: var(--yours); stroke-linecap: round; stroke-dasharray: 301.6; transition: stroke-dashoffset .25s linear; }
+.verify-ring > span { position: absolute; top: 0; width: 112px; height: 112px; display: grid; place-content: center; text-align: center; }
+.verify-ring strong { font-family: var(--font-display); font-size: 34px; line-height: 38px; font-weight: 500; letter-spacing: -.9px; font-variant-numeric: tabular-nums; }
+.verify-ring small { color: var(--muted); font-size: 12px; line-height: 16px; font-weight: 600; }
+.verify-ring p { margin-top: 10px; color: var(--ink-soft); font-size: 15px; line-height: 20px; }
 .verify-note { margin: 14px 5px 0; }
 .verify-done { margin-top: 30px; }
 .setup-error { margin-top: auto; margin-bottom: 10px; }

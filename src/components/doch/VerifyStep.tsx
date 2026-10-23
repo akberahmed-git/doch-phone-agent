@@ -22,6 +22,8 @@ export function useVerification(mobile: string) {
   const [pass, setPass] = useState("");
   // When the phone will ring (ms). Before then the screen counts down so people learn the code first.
   const [ringsAt, setRingsAt] = useState(0);
+  // How long that countdown is in total (s), so the ring can empty from full.
+  const [ringTotal, setRingTotal] = useState(15);
   // When they can ask for another call (ms), if the server said to wait.
   const [retryAt, setRetryAt] = useState(0);
   const busy = useRef(false);
@@ -68,6 +70,7 @@ export function useVerification(mobile: string) {
       }
       setCode(data.code ?? "");
       setRingsAt(Date.now() + (data.ringsInSec ?? 0) * 1000);
+      setRingTotal(Math.max(1, data.ringsInSec ?? 15));
       setReason(null);
       setPhase("calling");
       return true;
@@ -110,7 +113,7 @@ export function useVerification(mobile: string) {
     return () => window.clearInterval(timer);
   }, [phase, mobile, code]);
 
-  return { phase, code, already, reason, startError, pass, ringsAt, retryAt, start, reset };
+  return { phase, code, already, reason, startError, pass, ringsAt, ringTotal, retryAt, start, reset };
 }
 
 export type Verification = ReturnType<typeof useVerification>;
@@ -127,6 +130,9 @@ function clock(seconds: number) {
   const s = seconds % 60;
   return `${m}:${String(s).padStart(2, "0")}`;
 }
+
+// Circumference of the countdown ring (r = 48).
+const RING_LENGTH = 2 * Math.PI * 48;
 
 export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: string; verify: Verification; changeNumber: () => void; next: () => void }) {
   const { phase, code, already, reason } = verify;
@@ -157,7 +163,15 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
   const waitFor = Math.max(0, Math.ceil((verify.retryAt - now) / 1000));
 
   const title =
-    phase === "verified" ? "You're verified" : phase === "failed" && reason ? FAIL_COPY[reason].title : phase === "calling" && !countingDown ? "Answer the call" : "Prove this number is yours";
+    phase === "verified"
+      ? "You're verified"
+      : phase === "failed" && reason
+        ? FAIL_COPY[reason].title
+        : phase === "calling"
+          ? countingDown
+            ? "Here's your code"
+            : "Answer the call"
+          : "Prove this number is yours";
 
   const intro =
     phase === "verified"
@@ -168,7 +182,7 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
         ? FAIL_COPY[reason].body
         : phase === "calling"
           ? countingDown
-            ? `Remember the 6‑digit code below. Your phone rings in ${ringsIn} ${ringsIn === 1 ? "second" : "seconds"} and asks you to type it on your keypad.`
+            ? `We'll call ${formatPhone(mobile)} and ask you to type this code on your keypad. Remember it or write it down.`
             : `We're calling ${formatPhone(mobile)}. Answer, tap Keypad and type the code below.`
           : "Doch calls businesses from your number, so we check it's yours. Tap below for a 6‑digit code. Then we call you and you type it on your keypad.";
 
@@ -191,10 +205,25 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
           <div className="verify-code" aria-label={`Your code is ${code.split("").join(" ")}`}>
             {pretty}
           </div>
-          <div className="waiting verify-waiting" aria-live="polite">
-            <span className="pulse-dot" />
-            {countingDown ? `Calling in ${ringsIn} s` : "Waiting for the call to finish"}
-          </div>
+          {countingDown ? (
+            // Twilio books the call together with the code, so this counts down to it. There's no button to start it (23 Oct).
+            <div className="verify-ring" role="timer" aria-label={`Your phone rings in ${ringsIn} ${ringsIn === 1 ? "second" : "seconds"}`}>
+              <svg viewBox="0 0 112 112" aria-hidden="true">
+                <circle cx="56" cy="56" r="48" className="ring-track" />
+                <circle cx="56" cy="56" r="48" className="ring-fill" style={{ strokeDashoffset: (RING_LENGTH * (1 - Math.min(1, Math.max(0, verify.ringsAt - now) / (verify.ringTotal * 1000)))).toFixed(1) }} />
+              </svg>
+              <span aria-hidden="true">
+                <strong>{ringsIn}</strong>
+                <small>{ringsIn === 1 ? "second" : "seconds"}</small>
+              </span>
+              <p aria-hidden="true">until your phone rings</p>
+            </div>
+          ) : (
+            <div className="waiting verify-waiting" aria-live="polite">
+              <span className="pulse-dot" />
+              Waiting for the call to finish
+            </div>
+          )}
         </>
       )}
 
@@ -225,7 +254,7 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
 
       {phase === "idle" || phase === "starting" || phase === "failed" ? (
         <PrimaryButton onClick={() => verify.start()} disabled={phase === "starting" || waitFor > 0}>
-          {phase === "starting" ? "Getting your code…" : phase === "failed" ? "Call me again" : "Show my code and call me"}
+          {phase === "starting" ? "Getting your code…" : phase === "failed" ? "Call me again" : "Show my code"}
         </PrimaryButton>
       ) : phase === "verified" ? (
         <PrimaryButton onClick={next}>Continue</PrimaryButton>
