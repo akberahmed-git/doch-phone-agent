@@ -7,6 +7,20 @@ import { publishSafe } from "@/lib/proof/captions";
 import { callbackToken } from "@/lib/proof/config";
 import { addFinal, flushAll } from "@/lib/proof/utterances";
 
+// Speed check (23 Oct 2026): how long after hand-over the business first hears Doch
+// (the hello clip counts, it's Doch's voice). Logged once per call. In memory, so a second
+// server instance may log a call twice; that's fine for a log.
+const firstWordLogged = new Set<string>();
+
+function logFirstWord(callId: string, connectedAt: string | null, at: string) {
+  if (!connectedAt || firstWordLogged.has(callId)) return null;
+  firstWordLogged.add(callId);
+  const ms = Date.parse(at) - Date.parse(connectedAt);
+  if (!Number.isFinite(ms)) return null;
+  console.log(`[timing] first word from Doch: ${ms} ms after hand-over`);
+  return publishSafe(callId, { type: "status", status: `First word from Doch: ${ms} ms after hand-over`, at });
+}
+
 export async function POST(request: Request) {
   const url = new URL(request.url);
   if (url.searchParams.get("token") !== callbackToken()) {
@@ -46,6 +60,7 @@ export async function POST(request: Request) {
       german = "";
     }
     if (german) {
+      if (speaker === "doch") await logFirstWord(callId, call.connected_at, at);
       if (final) {
         try {
           await addFinal(callId, track, seq, german, at, call.names);
