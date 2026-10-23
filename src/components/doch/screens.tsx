@@ -503,7 +503,6 @@ export function PlanSheet({
             <p className="full-note">Never shared: date of birth, insurance or bank details.</p>
           </div>
           <p className="sheet-note">If they ask for anything else, Doch pauses and asks you, and tells you why. After the call, the report explains each choice it made.</p>
-          <p className="test-note">Test mode: until the voice briefing is connected, these details come from “Change something”. Doch reads them in English and speaks German.</p>
         </div>
         <div className="sheet-actions">
           {busyNote && (
