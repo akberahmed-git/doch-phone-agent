@@ -56,3 +56,8 @@ export function salutationOptions(firstName: string, surname: string): Array<{ v
 }
 
 export const surnameHint = "Include every part of your surname, like Harris Ahmad or von der Leyen.";
+
+// After "von" German needs the dative: "von Herrn Ahmed". "Frau" and plain names don't change.
+export function dative(name: string): string {
+  return name.replace(/^Herr /, "Herrn ");
+}

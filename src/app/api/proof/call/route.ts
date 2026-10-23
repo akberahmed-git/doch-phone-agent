@@ -16,6 +16,7 @@ import { translator } from "@/lib/proof/translate";
 import { checkPass } from "@/lib/callerPass";
 import { isVerifiedCallerId } from "@/lib/twilio";
 import { stripArticle } from "@/lib/germanName";
+import { dative } from "@/lib/intro";
 
 type Body = {
   to?: string;
@@ -105,6 +106,8 @@ export async function POST(request: Request) {
     }
     const dynamicVariables = {
       user_name: userName,
+      // The same after "von" in the First message: "von Herrn Ahmed".
+      user_name_dativ: dative(userName),
       // Bookings and record lookups use the full name, spelled if asked (Doch DE v0.18).
       user_full_name: body.userFullName?.trim() || userName,
       user_first_name: body.userFirstName?.trim() || userName.split(" ")[0],

@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChoiceField, PhoneField, RadioField, SelectField, TextField, useValidation } from "./fields";
-import { introName, joinName, salutationOptions, splitFullName, surnameHint, type Salutation } from "@/lib/intro";
+import { dative, introName, joinName, salutationOptions, splitFullName, surnameHint, type Salutation } from "@/lib/intro";
 import { Transcript } from "./LiveCall";
 import { ASSISTANT, CONSENT_QUESTION, callReason, firstLine } from "@/lib/opening";
 import { stripArticle } from "@/lib/germanName";
@@ -207,7 +207,7 @@ export function IntroChoice({
         <small>Doch will say</small>
         {value ? (
           <>
-            <em lang="de">&bdquo;Hier ist {ASSISTANT} von {who}.&ldquo;</em>
+            <em lang="de">&bdquo;Hier ist {ASSISTANT} von {dative(who)}.&ldquo;</em>
             <span>This is {who}&apos;s AI assistant.</span>
           </>
         ) : (
