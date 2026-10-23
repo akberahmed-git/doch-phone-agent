@@ -429,7 +429,7 @@ export default function DochApp() {
           {screen === "live" && call.phase === "idle" && (
             <Calls navigate={navigate} live={null} showSamples={showSamples} calls={calls} openLive={() => undefined} openCall={() => undefined} openSample={() => undefined} />
           )}
-          {screen === "report" && sampleKind && <SampleReport kind={sampleKind} done={finishReport} again={() => callAgain()} />}
+          {screen === "report" && sampleKind && <SampleReport kind={sampleKind} userName={profile.fullName} email={profile.email} done={finishReport} again={() => callAgain()} />}
           {screen === "report" && !sampleKind && reportCall && <CallReport call={reportCall} userName={profile.fullName} done={finishReport} again={() => callAgain(reportCall.plan)} retrySummary={() => void summarise(reportCall.id)} />}
           {screen === "contacts" && <Contacts contacts={contactsList} navigate={navigate} openAdd={() => setAddOpen(true)} openDetail={setDetail} />}
           {screen === "profile" && (

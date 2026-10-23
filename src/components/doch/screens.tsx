@@ -625,11 +625,13 @@ const sampleReportContent: Record<SampleReportKind, { title: string; line: strin
   "no-answer": { title: "No one picked up", line: "Doch let it ring for 45 seconds. Nothing was shared.", chip: "No answer" },
   declined: { title: "They didn't want to talk to an AI", line: "Doch said goodbye politely. Here's their number if you want to call yourself.", chip: "Didn't want an AI" },
   "hung-up": { title: "The call ended early", line: "They hung up after 0:38. Doch got as far as explaining the request.", chip: "Hung up" },
-  "follow-up": { title: "Invoice on its way", line: "They'll email the invoice to akber@… by Friday.", chip: "Follow up" },
+  "follow-up": { title: "Invoice on its way", line: "They'll email the invoice by Friday.", chip: "Follow up" },
 };
 
-export function SampleReport({ kind, done, again }: { kind: SampleReportKind; done: () => void; again: () => void }) {
+// userName and email: the person using the app, so the samples never show someone else's details.
+export function SampleReport({ kind, userName, email, done, again }: { kind: SampleReportKind; userName: string; email: string; done: () => void; again: () => void }) {
   const content = sampleReportContent[kind];
+  const line = kind === "follow-up" && email ? `They'll email the invoice to ${email} by Friday.` : content.line;
   const detailed = kind === "done";
   return (
     <Shell>
@@ -639,7 +641,7 @@ export function SampleReport({ kind, done, again }: { kind: SampleReportKind; do
           <PageTitle>{content.title}</PageTitle>
         </div>
         <div className="outcome-meta">
-          <p>{content.line}</p>
+          <p>{line}</p>
           {content.chip && <StatusPill>{content.chip}</StatusPill>}
         </div>
         {kind === "declined" && (
@@ -670,7 +672,7 @@ export function SampleReport({ kind, done, again }: { kind: SampleReportKind; do
             <div className="list-section report-group simple-rows">
               <p>
                 <span>Name</span>
-                <strong>Akber Ahmed</strong>
+                <strong>{userName || "Your name"}</strong>
               </p>
               {detailed && (
                 <>
