@@ -1,12 +1,23 @@
-// Records Doch DE's goodbye for End call, in Doch's own voice, as public/audio/goodbye-de.mp3.
-// Run once from the project folder:  npm run goodbye:make
-// Reads .env.local. Run it again if you change Doch DE's voice or the line below.
+// Records Doch DE's short fixed lines in Doch's own voice, into public/audio/:
+//   npm run goodbye:make   goodbye-de.mp3, played by End call
+//   npm run hello:make     hello-de.mp3, "Hallo, guten Tag.", played the moment a person picks up
+//                          (so they hear a reply straight away while ElevenLabs connects)
+// Reads .env.local. Run it again if you change Doch DE's voice or a line below.
 // Then commit the mp3 so the live site has it too.
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 
-// Generic on purpose: no names, so it works for every caller.
-const LINE = "Entschuldigung, ich muss das Gespräch an dieser Stelle leider beenden. Vielen Dank und auf Wiederhören.";
+// Generic on purpose: no names, so they work for every caller.
+const CLIPS = {
+  goodbye: { line: "Entschuldigung, ich muss das Gespräch an dieser Stelle leider beenden. Vielen Dank und auf Wiederhören.", file: "goodbye-de.mp3" },
+  hello: { line: "Hallo, guten Tag.", file: "hello-de.mp3" },
+};
+const which = process.argv[2] ?? "goodbye";
+if (!CLIPS[which]) {
+  console.error(`Unknown clip "${which}". Use one of: ${Object.keys(CLIPS).join(", ")}`);
+  process.exit(1);
+}
+const { line: LINE, file: FILE } = CLIPS[which];
 
 const env = Object.fromEntries(
   readFileSync(new URL("../.env.local", import.meta.url), "utf8")
@@ -64,5 +75,5 @@ for (const model of [tts.model_id, "eleven_multilingual_v2"].filter(Boolean)) {
 }
 if (!audio) process.exit(1);
 mkdirSync(new URL("../public/audio/", import.meta.url), { recursive: true });
-writeFileSync(new URL("../public/audio/goodbye-de.mp3", import.meta.url), audio);
-console.log("Saved public/audio/goodbye-de.mp3. Listen to it, then commit it.");
+writeFileSync(new URL(`../public/audio/${FILE}`, import.meta.url), audio);
+console.log(`Saved public/audio/${FILE}. Listen to it, then commit it.`);

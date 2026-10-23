@@ -1,8 +1,11 @@
 // How Doch DE opens a call (fix 1, agreed Tue 20 Oct 2026, Doch DE v0.16).
 // Used by the server (dynamic variables) and by the plan screen (preview), so both say the same thing.
 //
-// The ElevenLabs First message is fixed word for word (AI Act Art. 50 disclosure):
-//   "Hallo, guten Tag. Hier ist die KI-Assistentin von {{user_name_dativ}}{{opening_tail}}"
+// What the business hears, in two parts (23 Oct 2026, "answer fast"):
+//   1. "Hallo, guten Tag."  a recorded clip Twilio plays the moment a person is heard
+//      (public/audio/hello-de.mp3, `npm run hello:make`, played in /api/proof/connect)
+//   2. the ElevenLabs First message, fixed word for word (AI Act Art. 50 disclosure):
+//      "Hier ist die KI-Assistentin von {{user_name_dativ}}{{opening_tail}}"
 // (user_name_dativ: "Herrn Ahmed" after "von"; v0.18, 23 Oct)
 // and the server picks the tail:
 //   greeting didn't name the business: ". Bin ich richtig bei {{business_name}}?"
@@ -37,7 +40,7 @@ export function openingTail(named: boolean, businessName: string, reason: string
   return named ? `, ${reason}. ${CONSENT_QUESTION}` : `. ${businessCheck(false, businessName)}`;
 }
 
-// The whole first line, for the plan screen.
+// The whole first line as the business hears it (clip plus First message), for the plan screen.
 export function firstLine(userName: string, named: boolean, businessName: string, reason: string): string {
   return `Hallo, guten Tag. Hier ist ${ASSISTANT} von ${dative(userName)}${openingTail(named, businessName, reason)}`;
 }
