@@ -20,13 +20,11 @@
   --their-strong: #0e4b58;
   --their-soft: #e9f4f7;
   --their-glow: #9fd4df;
-  --their-200: #cae7ec;
   --yours: #ec6e55;
   --yours-text: #a5341d;
   --yours-soft: #feebe7;
   --yours-200: #fcd2ca;
   --yours-glow: #f7afa1;
-  --yours-strong: #621c0f;
 
   --primary: #c34228;
   --primary-pressed: #a93822;
@@ -500,29 +498,28 @@
 .setup-step > .primary-button + .text-link { margin-top: 10px; }
 
 /* Welcome (fix 8) */
-/* The two voices meet behind the welcome: a teal glow behind their card, a coral one behind yours. Text sits low, near the button. */
-.welcome-screen { background: radial-gradient(55% 32% at 22% 20%, rgb(39 144 165 / 32%), rgb(39 144 165 / 0%) 72%), radial-gradient(55% 32% at 80% 40%, rgb(236 110 85 / 32%), rgb(236 110 85 / 0%) 72%), var(--canvas-wash); }
+/* The two voices meet behind the welcome: coral behind the rings, teal behind the reply. Text sits low, near the button. */
+.welcome-screen { background: radial-gradient(50% 28% at 26% 36%, rgb(236 110 85 / 24%), rgb(236 110 85 / 0%) 72%), radial-gradient(50% 26% at 86% 36%, rgb(39 144 165 / 24%), rgb(39 144 165 / 0%) 72%), var(--canvas-wash); }
 .welcome-step h1 { margin-top: 0; }
 
-/* Welcome illustration (option B): one line from them in German, the same line for you in English. */
-.welcome-art { flex: 1; min-height: 220px; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 16px 4px 28px; }
-.welcome-bubble { max-width: 250px; display: flex; flex-direction: column; gap: 6px; }
-.welcome-bubble.theirs { align-self: flex-start; }
-.welcome-bubble.yours { align-self: flex-end; align-items: flex-end; }
-.welcome-speaker { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 600; }
-.welcome-speaker i { width: 8px; height: 8px; border-radius: 999px; }
-.theirs .welcome-speaker { color: var(--their-text); }
-.theirs .welcome-speaker i { background: var(--their); }
-.yours .welcome-speaker { color: var(--yours-text); }
-.yours .welcome-speaker i { background: var(--yours); }
-.welcome-bubble p { margin: 0; padding: 16px 18px; background: var(--surface); box-shadow: 0 8px 24px rgb(31 27 23 / 8%); font-family: var(--font-display); font-weight: 500; font-size: 22px; line-height: 27px; letter-spacing: -.3px; }
-.theirs p { border: 1px solid var(--their-200); border-radius: 22px 22px 22px 6px; color: var(--their-strong); }
-.yours p { border: 1px solid var(--yours-200); border-radius: 22px 22px 6px 22px; color: var(--yours-strong); }
-/* The German line arrives first, then the English one, like on a call. */
-.welcome-bubble { animation: welcome-in .5s ease-out both; }
-.welcome-bubble.yours { animation-delay: .45s; }
-@keyframes welcome-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .welcome-bubble { animation: none; } }
+/* Welcome illustration (option N): the call goes out in clay rings, the business replies in teal dashes.
+   Colours are the coral and teal scales of the Two Voices system (coral-300 to 500, teal-300 to 500). */
+.welcome-art { flex: 1; min-height: 200px; margin: 0 -22px; display: flex; align-items: center; justify-content: center; }
+.welcome-art svg { width: 100%; max-width: 390px; height: auto; }
+/* The rings go out first, then the reply arrives line by line, like a call being answered. */
+.welcome-rings circle { transform-origin: 118px 164px; animation: welcome-ring .6s ease-out both; }
+.welcome-rings circle:nth-child(2) { animation-delay: .12s; }
+.welcome-rings circle:nth-child(3) { animation-delay: .24s; }
+.welcome-rings circle:nth-child(4) { animation-delay: .36s; }
+.welcome-reply > g { animation: welcome-line .4s ease-out both; }
+.welcome-reply > g:nth-child(1) { animation-delay: .7s; }
+.welcome-reply > g:nth-child(2) { animation-delay: .82s; }
+.welcome-reply > g:nth-child(3) { animation-delay: .94s; }
+.welcome-reply > g:nth-child(4) { animation-delay: 1.06s; }
+.welcome-reply > g:nth-child(5) { animation-delay: 1.18s; }
+@keyframes welcome-ring { from { opacity: 0; transform: scale(.85); } }
+@keyframes welcome-line { from { opacity: 0; transform: translateX(10px); } }
+@media (prefers-reduced-motion: reduce) { .welcome-rings circle, .welcome-reply > g { animation: none; } }
 .welcome-points { margin: 22px 0 0; padding: 0; display: grid; gap: 14px; list-style: none; }
 .welcome-points li { color: var(--ink-soft); font-size: 17px; line-height: 24px; }
 .welcome-step .primary-button { margin-top: 32px !important; }

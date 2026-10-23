@@ -66,22 +66,39 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
         {step === 0 && (
           // Fix 8: User 1 and User 2 (16 Oct) didn't know why Doch needed their number.
           <div className="setup-step welcome-step">
-            {/* Welcome illustration (option B, 23 Oct): the two voices of a call, German from them, English for you. */}
+            {/* Welcome illustration (option N, 23 Oct): Doch's call goes out in rings from your side,
+                and the business answers in teal. The errand, not a translation. */}
             <div className="welcome-art" aria-hidden="true">
-              <div className="welcome-bubble theirs">
-                <span className="welcome-speaker">
-                  <i />
-                  They say, in German
-                </span>
-                <p lang="de">Guten Tag, wie kann ich helfen?</p>
-              </div>
-              <div className="welcome-bubble yours">
-                <span className="welcome-speaker">
-                  <i />
-                  You read, in English
-                </span>
-                <p>Hello, how can I help?</p>
-              </div>
+              <svg viewBox="0 0 390 320" fill="none" strokeLinecap="round">
+                <g className="welcome-rings" strokeWidth="6">
+                  <circle cx="118" cy="164" r="40" stroke="#DA4B2F" />
+                  <circle cx="118" cy="164" r="68" stroke="#EC6E55" opacity="0.85" />
+                  <circle cx="118" cy="164" r="96" stroke="#F7AFA1" opacity="0.85" />
+                  <circle cx="118" cy="164" r="124" stroke="#EC6E55" opacity="0.35" />
+                </g>
+                <g className="welcome-reply" strokeWidth="12">
+                  <g>
+                    <path d="M184 112 H 264" stroke="#2790A5" />
+                    <path d="M282 112 H 308" stroke="#9FD4DF" />
+                    <path d="M326 112 H 350" stroke="#59BBCF" />
+                  </g>
+                  <g>
+                    <path d="M210 138 H 240" stroke="#9FD4DF" />
+                    <path d="M258 138 H 350" stroke="#59BBCF" />
+                  </g>
+                  <g>
+                    <path d="M230 164 H 300" stroke="#2790A5" />
+                    <path d="M318 164 H 350" stroke="#9FD4DF" />
+                  </g>
+                  <g>
+                    <path d="M252 190 H 278" stroke="#59BBCF" />
+                    <path d="M296 190 H 350" stroke="#2790A5" />
+                  </g>
+                  <g>
+                    <path d="M306 216 H 350" stroke="#9FD4DF" />
+                  </g>
+                </g>
+              </svg>
             </div>
             <h1>Doch calls businesses in German for you</h1>
             <ul className="welcome-points">
