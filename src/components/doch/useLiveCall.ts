@@ -247,7 +247,7 @@ export function useLiveCall() {
   }, []);
 
   const start = useCallback(
-    async (plan: Plan, userName: string, callerId: string | undefined, profile: { email: string; mobile: string; verified: boolean; callerPass?: string; address: Address }) => {
+    async (plan: Plan, userName: string, callerId: string | undefined, profile: { fullName: string; firstName?: string; email: string; mobile: string; verified: boolean; callerPass?: string; address: Address }) => {
       stopListening();
       setState({ ...initialState, phase: "starting", plan, startedAt: Date.now() });
       try {
@@ -256,7 +256,11 @@ export function useLiveCall() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             to: plan.phone.replace(/[\s()/-]/g, ""),
+            // How Doch names the user: "Frau Malone" on business calls, the first name on personal ones.
             userName,
+            // For bookings and record lookups, spelled if asked.
+            userFullName: profile.fullName,
+            userFirstName: profile.firstName || profile.fullName.split(" ")[0] || "",
             businessName: stripArticle(plan.germanName || plan.contactName),
             // Doch DE reads the "personal:" prefix and switches to its personal-call rules.
             relationship: plan.personal ? `personal: ${plan.connection.trim() || "someone the user knows"}` : plan.connection,
@@ -270,7 +274,7 @@ export function useLiveCall() {
                   : `${plan.times}. If they can't do these times, the earliest slot they offer is fine (Monday to Friday, 8:00 to 18:00).`
                 : plan.times,
             secrets: plan.secrets,
-            proxyReason: proxyReasonFor(plan),
+            proxyReason: proxyReasonFor(plan, userName),
             callerId,
             callerPass: profile.callerPass,
           }),

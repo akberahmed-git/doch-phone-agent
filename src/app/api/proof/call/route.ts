@@ -19,7 +19,10 @@ import { stripArticle } from "@/lib/germanName";
 
 type Body = {
   to?: string;
+  // How Doch names the user: "Frau Malone", "Jo Malone", or the first name on personal calls.
   userName?: string;
+  userFullName?: string;
+  userFirstName?: string;
   businessName?: string;
   relationship?: string;
   callGoal?: string;
@@ -102,6 +105,9 @@ export async function POST(request: Request) {
     }
     const dynamicVariables = {
       user_name: userName,
+      // Bookings and record lookups use the full name, spelled if asked (Doch DE v0.18).
+      user_full_name: body.userFullName?.trim() || userName,
+      user_first_name: body.userFirstName?.trim() || userName.split(" ")[0],
       // Never with an article: "bei Mimi Nails", not "bei der Mimi Nails".
       business_name: stripArticle(body.businessName || "Hausverwaltung Muster"),
       // "keine" tells the prompt this is a first contact.
@@ -121,6 +127,7 @@ export async function POST(request: Request) {
     // Proper nouns for this call, so the transcriber and the translator spell them right.
     const names = properNouns([
       dynamicVariables.user_name,
+      dynamicVariables.user_full_name,
       dynamicVariables.business_name,
       dynamicVariables.relationship,
       dynamicVariables.cleared_details,
