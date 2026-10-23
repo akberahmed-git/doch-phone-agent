@@ -661,13 +661,11 @@ export function SampleReport({ kind, userName, email, done, again }: { kind: Sam
   return (
     <Shell>
       <main className="screen-scroll report-scroll">
-        <div className="report-heading">
-          <BackButton onClick={done} />
-          <PageTitle>{content.title}</PageTitle>
-        </div>
+        <ReportTopBar done={done} />
+        <PageTitle>{content.title}</PageTitle>
         <div className="outcome-meta">
           <p>{line}</p>
-          {content.chip && <StatusPill>{content.chip}</StatusPill>}
+          {content.chip && content.chip !== "Done" && <StatusPill>{content.chip}</StatusPill>}
         </div>
         {kind === "declined" && (
           <div className="list-section report-group phone-row">
@@ -744,13 +742,26 @@ export function SampleReport({ kind, userName, email, done, again }: { kind: Sam
         )}
         <p className="test-note">Sample call, shown because “Show sample calls” is on in Profile.</p>
       </main>
-      <div className="report-action">
-        {kind !== "declined" && kind !== "follow-up" && kind !== "prescription" && <PrimaryButton onClick={again}>{kind === "no-answer" ? "Try again" : "Call again"}</PrimaryButton>}
-        <button className={kind === "declined" || kind === "follow-up" || kind === "prescription" ? "primary-button" : "text-link"} type="button" onClick={done}>
-          Done
-        </button>
-      </div>
+      {kind !== "declined" && kind !== "follow-up" && kind !== "prescription" && (
+        <div className="report-action">
+          <button className="secondary-button" type="button" onClick={again}>
+            {kind === "no-answer" ? "Try again" : "Call again"}
+          </button>
+        </div>
+      )}
     </Shell>
+  );
+}
+
+// Back on the left, Done on the right, as in iOS (23 Oct). Both go back to Calls.
+function ReportTopBar({ done }: { done: () => void }) {
+  return (
+    <div className="report-topbar">
+      <BackButton onClick={done} />
+      <button className="text-link done-link" type="button" onClick={done}>
+        Done
+      </button>
+    </div>
   );
 }
 
@@ -923,13 +934,11 @@ export function CallReport({
   return (
     <Shell>
       <main className="screen-scroll report-scroll">
-        <div className="report-heading">
-          <BackButton onClick={done} />
-          <PageTitle>{title}</PageTitle>
-        </div>
+        <ReportTopBar done={done} />
+        <PageTitle>{title}</PageTitle>
         <div className="outcome-meta">
           <p>{meta}</p>
-          <StatusPill>{callOutcome(call).pill}</StatusPill>
+          {!["Done", "Finished"].includes(callOutcome(call).pill) && <StatusPill>{callOutcome(call).pill}</StatusPill>}
         </div>
         {mayCallBack(call) && <CallbackCard goal={call.plan.goal} userName={userName} />}
         {summary?.appointment && !stuck && (
@@ -1064,17 +1073,14 @@ export function CallReport({
         )}
         {spamNote && !declined && <div className="report-note-space" aria-hidden="true" />}
       </main>
-      <div className="report-action">
-        <PrimaryButton onClick={done}>Done</PrimaryButton>
-        {!declined && (
-          <>
-            <button className="text-link" type="button" onClick={again}>
-              {talked ? "Call again" : "Try again"}
-            </button>
-            {spamNote && <p className="supporting report-spam-note">Calling straight back can look like spam. Try again later today.</p>}
-          </>
-        )}
-      </div>
+      {!declined && (
+        <div className="report-action">
+          <button className="secondary-button" type="button" onClick={again}>
+            {talked ? "Call again" : "Try again"}
+          </button>
+          {spamNote && <p className="supporting report-spam-note">Calling straight back can look like spam. Try again later today.</p>}
+        </div>
+      )}
     </Shell>
   );
 }

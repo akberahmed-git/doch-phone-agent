@@ -297,8 +297,8 @@
 .report-scroll { height: calc(100% - 72px) !important; padding-bottom: 150px !important; }
 .report-scroll .page-title { min-height: auto; margin-bottom: 6px; }
 
-.report-heading { display: grid; grid-template-columns: 32px 1fr; gap: 4px; margin-left: -7px; }
-.report-heading .page-title { margin-left: 2px; }
+.report-topbar { display: flex; align-items: center; justify-content: space-between; margin: -6px -8px 4px; }
+.done-link { font-size: 17px; font-weight: 700; }
 .outcome-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 25px; }
 .outcome-meta p { color: var(--ink-soft); font-size: 15px; max-width: 260px; line-height: 20px; }
 .report-scroll .section-label { margin-top: 18px; }
@@ -326,7 +326,7 @@
 .play-circle { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--yours-soft); color: var(--yours-text); }
 .icon-play { width: 12px; height: 14px; }
 .wave-mini { margin-left: auto; color: var(--faint); font-size: 10px; letter-spacing: -2px; }
-.report-action { bottom: 0; padding: 16px 0 24px; background: linear-gradient(rgb(244 238 229 / 0%), #f4eee5 30%); text-align: center; }
+.report-action { left: 20px; right: 20px; bottom: 0; padding: 16px 0 24px; background: linear-gradient(rgb(244 238 229 / 0%), #f4eee5 30%); text-align: center; }
 .report-action .text-link { margin-top: 1px; }
 
 /* Contacts and profile */
