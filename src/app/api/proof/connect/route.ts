@@ -56,7 +56,7 @@ export async function POST(request: Request) {
   if (!call || call.connected_at) return xml(HANGUP); // stale or repeated request
 
   const businessName = call.variables.business_name ?? "";
-  const kind: PickupKind = classifyPickup(heard, Number.isFinite(confidence) ? confidence : null);
+  const kind: PickupKind = classifyPickup(heard, Number.isFinite(confidence) ? confidence : null, inQueue ? "queue" : "first");
   const elapsedMs = inQueue ? startedAt - queueStarted : 0;
   if (heard && greetingNamesBusiness(heard, businessName)) namedEarlier = true;
 

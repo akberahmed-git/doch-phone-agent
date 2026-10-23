@@ -7,6 +7,7 @@
 //   queue   "Willkommen…", "bitte warten", or a stay-on menu ("oder bleiben Sie in der Leitung"),
 //           or words Twilio isn't sure about (hold music)  → keep listening, max 2 minutes
 //   human   anything else, e.g. "Praxis Atmaca, guten Tag" or "Hallo?" → hand over to Doch as today
+//           (also words Twilio scored 0 right after pickup: it wasn't sure, a person mumbled their name)
 //   empty   nothing heard                                 → first time: hand over (a silent person)
 
 export type PickupKind = "closed" | "menu" | "queue" | "human" | "empty";
@@ -51,7 +52,12 @@ const QUEUE = [
 
 const has = (text: string, words: string[]) => words.some((w) => text.includes(w));
 
-export function classifyPickup(speech: string, confidence: number | null): PickupKind {
+// mode "first": what Twilio heard right after pickup. mode "queue": a later listen while we wait in a queue.
+export function classifyPickup(
+  speech: string,
+  confidence: number | null,
+  mode: "first" | "queue" = "first",
+): PickupKind {
   const text = normalise(speech);
   if (text.trim() === "") return "empty";
   // A menu that lets you stay on the line is a queue: wait for the person.
@@ -61,6 +67,10 @@ export function classifyPickup(speech: string, confidence: number | null): Picku
   if (has(text, MENU) || / für .*\b(die )?(eins|zwei|drei|vier|fünf|[1-9])\b/.test(text)) return "menu";
   if (has(text, QUEUE)) return "queue";
   // Hold music heard as words. Twilio leaves Confidence out for some speech models: then trust the words.
+  // Right after pickup, a confidence of exactly 0 means Twilio wasn't sure, not hold music:
+  // on 23 Oct "Kosmetikpraxis am Hermannplatz" came back as "Kurz mit" at 0, Doch waited it out as a queue,
+  // and the receptionist got 4 s of silence. Welcome recordings are still caught by their words above.
+  if (mode === "first" && confidence === 0) return "human";
   if (confidence !== null && confidence < minConfidence()) return "queue";
   return "human";
 }
