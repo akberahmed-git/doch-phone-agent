@@ -14,7 +14,7 @@ import { VerifyStep, useVerification } from "./VerifyStep";
 import { emailError, formatAddress, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, proxyOptions, requiredError } from "./validation";
 import type { FinishedCall, Plan, Profile, QuestionItem, SampleReportKind } from "./types";
 import type { CallStage } from "@/lib/summary";
-import { BackButton, Icon, PageTitle, PrimaryButton, SheetFrame, Shell, StatusBar, StatusPill, formatTime, type MainScreen } from "./ui";
+import { BackButton, Icon, Logo, PageTitle, PrimaryButton, SheetFrame, Shell, StatusBar, StatusPill, formatTime, type MainScreen } from "./ui";
 
 /* ---------- Setup ---------- */
 
@@ -55,7 +55,7 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
     <div className="screen setup-screen">
       <StatusBar />
       <main className="setup-content" ref={container}>
-        <span className="wordmark setup-wordmark">Doch</span>
+        <Logo className="setup-wordmark" />
         {step > 0 && (
           <div className="step-dots" aria-label={`Step ${step} of 3`}>
             {[1, 2, 3].map((dot) => (

@@ -5,14 +5,80 @@ import type { ReactNode } from "react";
 export type MainScreen = "calls" | "brief" | "contacts" | "profile";
 type IconName = "calls" | "plus" | "contacts" | "profile" | "chevron" | "play";
 
+// Line icons, drawn at 22px on a 24px grid (Two Voices, 23 Oct).
+const ICON_PATHS: Record<IconName, ReactNode> = {
+  calls: <path d="M5 4h3l2 5-2.5 1.5a11 11 0 005 5L14 13l5 2v3a2 2 0 01-2 2A15 15 0 013 6a2 2 0 012-2" strokeLinecap="round" strokeLinejoin="round" />,
+  plus: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 8.5v7M8.5 12h7" strokeLinecap="round" />
+    </>
+  ),
+  contacts: (
+    <>
+      <circle cx="12" cy="9" r="3.5" />
+      <path d="M5.5 19c1.3-3 3.8-4.5 6.5-4.5s5.2 1.5 6.5 4.5" strokeLinecap="round" />
+    </>
+  ),
+  profile: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="10" r="2.8" />
+      <path d="M7 17.5c1.3-1.8 3-2.7 5-2.7s3.7.9 5 2.7" strokeLinecap="round" />
+    </>
+  ),
+  chevron: <path d="M9 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />,
+  play: <path d="M8 5.5v13l10-6.5z" fill="currentColor" stroke="none" />,
+};
+
 export function Icon({ name }: { name: IconName }) {
-  return <span className={`icon icon-${name}`} aria-hidden="true" />;
+  return (
+    <svg className={`icon icon-${name}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+      {ICON_PATHS[name]}
+    </svg>
+  );
 }
 
-export function StatusPill({ children, pulse = false }: { children: ReactNode; pulse?: boolean }) {
+// The Doch logo: two overlapping voices (teal for them, coral for Doch and you) and the wordmark.
+export function Logo({ className = "" }: { className?: string }) {
   return (
-    <span className="status-pill">
-      {pulse && <span className="pulse-dot" />}
+    <span className={`logo ${className}`} role="img" aria-label="Doch">
+      <svg viewBox="0 0 84 64" aria-hidden="true">
+        <defs>
+          <clipPath id="doch-logo-their">
+            <circle cx="30" cy="32" r="28" />
+          </clipPath>
+        </defs>
+        <circle cx="30" cy="32" r="28" fill="#2790A5" />
+        <circle cx="54" cy="32" r="28" fill="#EC6E55" />
+        <circle cx="54" cy="32" r="28" fill="#243E37" clipPath="url(#doch-logo-their)" />
+      </svg>
+      <span className="wordmark">Doch</span>
+    </span>
+  );
+}
+
+// Badge colour comes from what it says, so every screen uses the same one for the same state.
+// live: something is happening now. need: waiting for you. their: waiting on the business. plain: everything else.
+const PILL_TONE: Record<string, "live" | "need" | "their" | "error"> = {
+  Live: "live",
+  Dialling: "live",
+  Ringing: "live",
+  Verified: "live",
+  Answered: "live",
+  "Needs you": "need",
+  "Needs you · they're on hold": "need",
+  "Follow up": "their",
+  "In their queue": "their",
+  Failed: "error",
+  "Not verified": "error",
+};
+
+export function StatusPill({ children, pulse = false }: { children: ReactNode; pulse?: boolean }) {
+  const tone = typeof children === "string" ? (PILL_TONE[children] ?? "plain") : "plain";
+  return (
+    <span className={`status-pill tone-${tone}`}>
+      {(pulse || tone !== "plain") && <span className={`pulse-dot ${pulse ? "" : "still"}`} />}
       {children}
     </span>
   );
@@ -51,7 +117,7 @@ function BottomNav({ current, navigate }: { current: MainScreen; navigate: (scre
     ["profile", "Profile", "profile"],
   ];
   return (
-    <nav className="bottom-nav" aria-label="Main navigation">
+    <nav className="bottom-nav glass" aria-label="Main navigation">
       {items.map(([screen, label, icon]) => (
         <button className={current === screen ? "active" : ""} type="button" onClick={() => navigate(screen)} key={screen}>
           <Icon name={icon} />
@@ -77,7 +143,7 @@ export function Shell({
     <div className={`screen ${current ? "with-nav" : ""} ${className}`}>
       <StatusBar />
       <div className="brand-bar">
-        <span className="wordmark">Doch</span>
+        <Logo />
       </div>
       {children}
       {current && navigate && <BottomNav current={current} navigate={navigate} />}
@@ -121,7 +187,9 @@ export function SheetFrame({ title, close, children, className = "" }: { title: 
         <div className="sheet-title-row">
           <h2>{title}</h2>
           <button className="close-button" type="button" onClick={close} aria-label="Close">
-            ×
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
           </button>
         </div>
         {children}
