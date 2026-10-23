@@ -52,7 +52,7 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
   const step3 = useValidation(step3Errors, { firstName: !firstName.trim(), surname: !surname.trim(), salutation: !salutation, email: !email.trim(), postcode: !postcode, proxy: !proxyChoice });
 
   return (
-    <div className="screen setup-screen">
+    <div className={`screen setup-screen ${step === 0 ? "welcome-screen" : ""}`}>
       <StatusBar />
       <main className="setup-content" ref={container}>
         <Logo className="setup-wordmark" />
