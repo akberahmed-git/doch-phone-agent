@@ -163,9 +163,12 @@ export function LiveCall({
 
   const orbLabel = waitingForPickup ? STATUS_LABEL[state.phase] : ended ? "Finished" : "Doch";
   const stage = callStage(state, Boolean(question));
+  // The glow follows whoever spoke last: teal for the business, coral for Doch (Two Voices).
+  const lastLine = [...state.timeline].reverse().find((i): i is LineItem => i.kind === "line");
+  const speaker = ended || !lastLine ? "none" : lastLine.speaker === "doch" ? "doch" : "them";
 
   return (
-    <Shell className="live-screen">
+    <Shell className={`live-screen speaking-${speaker}`}>
       <main className={`live-layout ${question ? "is-asking" : ""}`} aria-hidden={question ? true : undefined}>
         <div className="live-pinned">
           <div className="live-heading">
