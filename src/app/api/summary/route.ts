@@ -1,6 +1,7 @@
 // The app sends the finished call's transcript here and gets the written report back.
 
-import { callTranscript } from "@/lib/call-transcript";
+import { callRecord } from "@/lib/call-transcript";
+import { forgetCall, recordingDeclined } from "@/lib/no-recording";
 import { toEnglishMany } from "@/lib/proof/translate";
 import { summarise, type SummaryInput } from "@/lib/summary";
 
@@ -13,7 +14,9 @@ export async function POST(request: Request) {
 
   // First choice: ElevenLabs' own transcript of the call. If it isn't available in time
   // (no start time, or ElevenLabs is slow), fall back to our live captions.
-  const record = typeof body.startedAt === "number" ? await callTranscript(body.startedAt, typeof body.callId === "string" ? body.callId : undefined) : null;
+  const callId = typeof body.callId === "string" ? body.callId : undefined;
+  const found = typeof body.startedAt === "number" ? await callRecord(body.startedAt, callId) : null;
+  const record = found?.lines ?? null;
   const captions = Array.isArray(body.lines) ? body.lines : [];
   if (!record && captions.length === 0) {
     return Response.json({ error: "Nothing to summarise yet." }, { status: 400 });
@@ -48,6 +51,13 @@ export async function POST(request: Request) {
     if (!lines.some((l) => l.speaker === "business" && l.german.trim())) {
       summary.stage = "intro";
       summary.outcome = "not-done";
+    }
+    // They asked not to be recorded: the summary is all that stays. Delete the rest now.
+    const dochSaid = lines.filter((l) => l.speaker === "doch").map((l) => l.german);
+    if (recordingDeclined(dochSaid)) {
+      await englishPromise.catch(() => null);
+      const forgotten = await forgetCall(callId, found?.conversationId);
+      return Response.json({ summary, recordingDeclined: true, forgotten });
     }
     const english = await englishPromise;
     const transcript = record?.map((l, i) => ({ speaker: l.speaker, text: l.text, english: english[i] && english[i] !== l.text ? english[i] : undefined }));

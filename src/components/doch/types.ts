@@ -103,6 +103,8 @@ export type FinishedCall = {
   summary?: CallSummary;
   // ElevenLabs' own record of the call, more complete than the live captions.
   record?: RecordLine[];
+  // The business asked not to be recorded: only the summary is kept, no transcript or captions.
+  noRecording?: boolean;
 };
 
 export type RecordLine = { speaker: "business" | "doch"; text: string; english?: string };

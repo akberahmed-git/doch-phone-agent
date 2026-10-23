@@ -195,8 +195,10 @@ export default function DochApp() {
     /* eslint-disable-next-line react-hooks/set-state-in-effect */
     setCalls((list) => {
       const existing = list.find((c) => c.id === id);
-      // Keep the summary fields already on the saved call.
-      return existing ? list.map((c) => (c.id === id ? { ...existing, ...record, finishedAt: existing.finishedAt } : c)) : [record, ...list];
+      // Keep the summary fields already on the saved call. If they asked not to be recorded,
+      // late captions never come back into it.
+      const timeline = existing?.noRecording ? record.timeline.filter((i) => i.kind !== "line") : record.timeline;
+      return existing ? list.map((c) => (c.id === id ? { ...existing, ...record, timeline, finishedAt: existing.finishedAt } : c)) : [record, ...list];
     });
   }, [call]);
 
@@ -255,8 +257,23 @@ export default function DochApp() {
               .filter(Boolean),
           }),
         });
-        const data = (await res.json().catch(() => ({}))) as { summary?: FinishedCall["summary"]; transcript?: FinishedCall["record"] };
+        const data = (await res.json().catch(() => ({}))) as {
+          summary?: FinishedCall["summary"];
+          transcript?: FinishedCall["record"];
+          recordingDeclined?: boolean;
+        };
         if (!res.ok || !data.summary) throw new Error("no summary");
+        if (data.recordingDeclined) {
+          // They asked not to be recorded: keep the summary and your own answers, drop every caption line.
+          setSummary({
+            summaryState: "done",
+            summary: data.summary,
+            record: undefined,
+            noRecording: true,
+            timeline: saved.timeline.filter((i) => i.kind !== "line"),
+          });
+          return;
+        }
         setSummary({ summaryState: "done", summary: data.summary, ...(data.transcript?.length ? { record: data.transcript } : {}) });
       } catch {
         setSummary({ summaryState: "failed" });

@@ -67,6 +67,15 @@ const toLines = (convo: Conversation): TranscriptLine[] =>
 // ElevenLabs needs a few seconds after hang-up to finish the conversation, so this tries a few times.
 // callId is our own call ID. Without it (older app versions) we fall back to the closest start time.
 export async function callTranscript(startedAtMs: number, callId?: string): Promise<TranscriptLine[] | null> {
+  return (await callRecord(startedAtMs, callId))?.lines ?? null;
+}
+
+// Same as callTranscript, plus the ElevenLabs conversation ID (needed to delete it when the
+// business asked not to be recorded, see src/lib/no-recording.ts).
+export async function callRecord(
+  startedAtMs: number,
+  callId?: string,
+): Promise<{ conversationId: string; lines: TranscriptLine[] } | null> {
   if (!process.env.ELEVENLABS_API_KEY || !process.env.ELEVENLABS_AGENT_ID_CALL) return null;
   let id: string | null = null;
   let why = "no attempt finished";
@@ -95,7 +104,7 @@ export async function callTranscript(startedAtMs: number, callId?: string): Prom
         // "done" means the conversation is finished and the transcript is complete.
         if (lines.length > 0 && (convo.status === "done" || attempt === 3)) {
           console.log(`[summary] ElevenLabs conversation ${id} (${convo.status}, ${lines.length} lines)`);
-          return lines;
+          return { conversationId: id!, lines };
         }
         why = `conversation ${id} not finished yet (${convo.status ?? "no status"}, ${lines.length} lines)`;
       }
@@ -129,4 +138,18 @@ export async function liveTranscript(
     if (ours(c)) return { conversationId: candidate, lines: toLines(c), startSecs: c.metadata?.start_time_unix_secs };
   }
   return { conversationId: null, lines: [] };
+}
+
+// Deletes the conversation in ElevenLabs: its audio, transcript and analysis.
+// Returns true if it's gone (or was never there).
+export async function deleteConversation(conversationId: string): Promise<boolean> {
+  if (!process.env.ELEVENLABS_API_KEY || !/^[A-Za-z0-9_-]{8,80}$/.test(conversationId)) return false;
+  const res = await fetch(`${BASE}/conversations/${encodeURIComponent(conversationId)}`, {
+    method: "DELETE",
+    headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (res.ok || res.status === 404) return true;
+  console.error(`[no-recording] ElevenLabs wouldn't delete ${conversationId}: ${res.status} ${(await res.text()).slice(0, 200)}`);
+  return false;
 }

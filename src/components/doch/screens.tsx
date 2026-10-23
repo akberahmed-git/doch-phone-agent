@@ -1042,7 +1042,16 @@ export function CallReport({
             <ReportList items={answers.map((q) => `${q.questionEn} → ${q.state === "answered" && q.answer ? q.answer : "No answer (Doch said you'd get back to them)"}${q.why ? `. Asked because: ${q.why}` : ""}`)} />
           </>
         )}
-        {talked && (
+        {talked && call.noRecording && (
+          <>
+            <p className="section-label">TRANSCRIPT</p>
+            <p className="footer-copy">
+              {call.plan.contactName} asked not to be recorded, so Doch kept no transcript or audio of this call. This report is
+              Doch&apos;s written summary only.
+            </p>
+          </>
+        )}
+        {talked && !call.noRecording && (
           <>
             <p className="section-label">TRANSCRIPT</p>
             <button className={`list-section disclosure-row ${showTranscript ? "open" : ""}`} type="button" onClick={() => setShowTranscript((v) => !v)} aria-expanded={showTranscript}>
