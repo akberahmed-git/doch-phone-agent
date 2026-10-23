@@ -20,11 +20,13 @@
   --their-strong: #0e4b58;
   --their-soft: #e9f4f7;
   --their-glow: #9fd4df;
+  --their-200: #cae7ec;
   --yours: #ec6e55;
   --yours-text: #a5341d;
   --yours-soft: #feebe7;
   --yours-200: #fcd2ca;
   --yours-glow: #f7afa1;
+  --yours-strong: #621c0f;
 
   --primary: #c34228;
   --primary-pressed: #a93822;
@@ -498,9 +500,29 @@
 .setup-step > .primary-button + .text-link { margin-top: 10px; }
 
 /* Welcome (fix 8) */
-/* The two voices meet behind the welcome: teal top left, coral on the right. Text sits low, near the button. */
-.welcome-screen { background: radial-gradient(70% 45% at 15% 8%, rgb(39 144 165 / 30%), rgb(39 144 165 / 0%) 70%), radial-gradient(70% 45% at 90% 28%, rgb(236 110 85 / 30%), rgb(236 110 85 / 0%) 70%), var(--canvas); }
-.welcome-step h1 { margin-top: auto; }
+/* The two voices meet behind the welcome: a teal glow behind their card, a coral one behind yours. Text sits low, near the button. */
+.welcome-screen { background: radial-gradient(55% 32% at 22% 20%, rgb(39 144 165 / 32%), rgb(39 144 165 / 0%) 72%), radial-gradient(55% 32% at 80% 40%, rgb(236 110 85 / 32%), rgb(236 110 85 / 0%) 72%), var(--canvas-wash); }
+.welcome-step h1 { margin-top: 0; }
+
+/* Welcome illustration (option B): one line from them in German, the same line for you in English. */
+.welcome-art { flex: 1; min-height: 220px; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 16px 4px 28px; }
+.welcome-bubble { max-width: 250px; display: flex; flex-direction: column; gap: 6px; }
+.welcome-bubble.theirs { align-self: flex-start; }
+.welcome-bubble.yours { align-self: flex-end; align-items: flex-end; }
+.welcome-speaker { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 600; }
+.welcome-speaker i { width: 8px; height: 8px; border-radius: 999px; }
+.theirs .welcome-speaker { color: var(--their-text); }
+.theirs .welcome-speaker i { background: var(--their); }
+.yours .welcome-speaker { color: var(--yours-text); }
+.yours .welcome-speaker i { background: var(--yours); }
+.welcome-bubble p { margin: 0; padding: 16px 18px; background: var(--surface); box-shadow: 0 8px 24px rgb(31 27 23 / 8%); font-family: var(--font-display); font-weight: 500; font-size: 22px; line-height: 27px; letter-spacing: -.3px; }
+.theirs p { border: 1px solid var(--their-200); border-radius: 22px 22px 22px 6px; color: var(--their-strong); }
+.yours p { border: 1px solid var(--yours-200); border-radius: 22px 22px 6px 22px; color: var(--yours-strong); }
+/* The German line arrives first, then the English one, like on a call. */
+.welcome-bubble { animation: welcome-in .5s ease-out both; }
+.welcome-bubble.yours { animation-delay: .45s; }
+@keyframes welcome-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .welcome-bubble { animation: none; } }
 .welcome-points { margin: 22px 0 0; padding: 0; display: grid; gap: 14px; list-style: none; }
 .welcome-points li { color: var(--ink-soft); font-size: 17px; line-height: 24px; }
 .welcome-step .primary-button { margin-top: 32px !important; }

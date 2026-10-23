@@ -66,6 +66,23 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
         {step === 0 && (
           // Fix 8: User 1 and User 2 (16 Oct) didn't know why Doch needed their number.
           <div className="setup-step welcome-step">
+            {/* Welcome illustration (option B, 23 Oct): the two voices of a call, German from them, English for you. */}
+            <div className="welcome-art" aria-hidden="true">
+              <div className="welcome-bubble theirs">
+                <span className="welcome-speaker">
+                  <i />
+                  They say, in German
+                </span>
+                <p lang="de">Guten Tag, wie kann ich helfen?</p>
+              </div>
+              <div className="welcome-bubble yours">
+                <span className="welcome-speaker">
+                  <i />
+                  You read, in English
+                </span>
+                <p>Hello, how can I help?</p>
+              </div>
+            </div>
             <h1>Doch calls businesses in German for you</h1>
             <ul className="welcome-points">
               <li>Tell Doch what you need, in English.</li>
