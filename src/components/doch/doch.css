@@ -506,21 +506,22 @@
    Colours are the coral and teal scales of the Two Voices system (coral-300 to 500, teal-300 to 500). */
 .welcome-art { flex: 1; min-height: 200px; margin: 0 -22px; display: flex; align-items: center; justify-content: center; }
 .welcome-art svg { width: 100%; max-width: 390px; height: auto; }
-/* Constant loop, 3.6s: a pulse runs out through the rings, then the reply arrives line by line,
+/* Constant loop, 3.6s: a wave runs out through the rings without a break, and the reply arrives line by line,
    holds, and clears for the next one. Like a call going out and being answered, over and over. */
 .welcome-rings circle { transform-origin: 118px 164px; animation: welcome-ring 3.6s ease-in-out infinite both; }
-.welcome-rings circle:nth-child(2) { animation-delay: .15s; }
-.welcome-rings circle:nth-child(3) { animation-delay: .3s; }
-.welcome-rings circle:nth-child(4) { animation-delay: .45s; }
+.welcome-rings circle:nth-child(2) { animation-delay: .9s; }
+.welcome-rings circle:nth-child(3) { animation-delay: 1.8s; }
+.welcome-rings circle:nth-child(4) { animation-delay: 2.7s; }
 .welcome-reply > g { animation: welcome-line 3.6s ease-out infinite both; }
 .welcome-reply > g:nth-child(1) { animation-delay: .9s; }
 .welcome-reply > g:nth-child(2) { animation-delay: 1.02s; }
 .welcome-reply > g:nth-child(3) { animation-delay: 1.14s; }
 .welcome-reply > g:nth-child(4) { animation-delay: 1.26s; }
 .welcome-reply > g:nth-child(5) { animation-delay: 1.38s; }
+/* Rings are a quarter cycle apart, so one is always brightening: the wave never stops. */
 @keyframes welcome-ring {
-  0%, 30%, 100% { stroke-opacity: .55; transform: scale(1); }
-  12% { stroke-opacity: 1; transform: scale(1.04); }
+  0%, 60%, 100% { stroke-opacity: .55; transform: scale(1); }
+  25% { stroke-opacity: 1; transform: scale(1.04); }
 }
 @keyframes welcome-line {
   0% { opacity: 0; transform: translateX(12px); }
