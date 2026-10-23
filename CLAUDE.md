@@ -25,7 +25,7 @@ Solo portfolio project by Akber. Hard stop Sun 1 Nov 2026. Keep scope tight.
 
 ## Rules
 - Never put the Twilio Account SID, Auth Token or any API key in code, commits, logs or this file. Secrets live in `.env.local` and in Vercel env vars only.
-- Doch DE's first sentence always says it's an AI assistant (EU AI Act Art. 50), and it asks consent to record before anything substantive (§201 StGB). Never remove or weaken either. Doch never speaks into a queue recording.
+- Doch DE's opening always says it's an AI assistant (EU AI Act Art. 50): after the hello and who it's calling for, before any question or anything about the matter ("Ich rufe für Herrn Ahmed an. Ich bin eine KI-Assistentin."). It asks consent to record before anything substantive (§201 StGB). Never remove or weaken either. Doch never speaks into a queue recording.
 - Doch never says date of birth, insurance or bank details out loud.
 - Calls only to German numbers, Mon to Fri 8 to 18.
 - Audio to and from Twilio is μ-law 8000 Hz. Max 4 media forks per call.

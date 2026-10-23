@@ -6,9 +6,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChoiceField, PhoneField, RadioField, SelectField, TextField, useValidation } from "./fields";
-import { dative, introName, joinName, salutationOptions, splitFullName, surnameHint, type Salutation } from "@/lib/intro";
+import { introName, joinName, salutationOptions, splitFullName, surnameHint, type Salutation } from "@/lib/intro";
 import { Transcript } from "./LiveCall";
-import { ASSISTANT, CONSENT_QUESTION, callReason, firstLine } from "@/lib/opening";
+import { AI_LINE, CONSENT_QUESTION, callReason, callingFor, firstLine } from "@/lib/opening";
 import { stripArticle } from "@/lib/germanName";
 import { VerifyStep, useVerification } from "./VerifyStep";
 import { emailError, formatAddress, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, proxyOptions, requiredError } from "./validation";
@@ -207,8 +207,8 @@ export function IntroChoice({
         <small>Doch will say</small>
         {value ? (
           <>
-            <em lang="de">&bdquo;Hier ist {ASSISTANT} von {dative(who)}.&ldquo;</em>
-            <span>This is {who}&apos;s AI assistant.</span>
+            <em lang="de">&bdquo;{callingFor(who)}. {AI_LINE}&ldquo;</em>
+            <span>I&apos;m calling for {who}. I&apos;m an AI assistant.</span>
           </>
         ) : (
           <span>Pick one to see how Doch introduces you.</span>
