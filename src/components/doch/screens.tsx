@@ -6,9 +6,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChoiceField, PhoneField, RadioField, SelectField, TextField, useValidation } from "./fields";
-import { introName, joinName, salutationOptions, splitFullName, surnameHint, type Salutation } from "@/lib/intro";
+import { dative, introName, joinName, salutationOptions, splitFullName, surnameHint, type Salutation } from "@/lib/intro";
 import { Transcript } from "./LiveCall";
-import { AI_LINE, CONSENT_QUESTION, callReason, callingFor, firstLine } from "@/lib/opening";
+import { ASSISTANT, CONSENT_QUESTION, callPurpose, firstLine } from "@/lib/opening";
 import { stripArticle } from "@/lib/germanName";
 import { VerifyStep, useVerification } from "./VerifyStep";
 import { emailError, formatAddress, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, proxyOptions, requiredError } from "./validation";
@@ -207,8 +207,8 @@ export function IntroChoice({
         <small>Doch will say</small>
         {value ? (
           <>
-            <em lang="de">&bdquo;{callingFor(who)}. {AI_LINE}&ldquo;</em>
-            <span>I&apos;m calling for {who}. I&apos;m an AI assistant.</span>
+            <em lang="de">&bdquo;Ich bin {ASSISTANT} von {dative(who)}.&ldquo;</em>
+            <span>I&apos;m {who}&apos;s AI assistant.</span>
           </>
         ) : (
           <span>Pick one to see how Doch introduces you.</span>
@@ -513,12 +513,13 @@ export function PlanSheet({
           </div>
           <p className="section-label">WHAT DOCH WILL SAY FIRST</p>
           <div className="list-section opening-copy">
-            <em>“{firstLine(userName, false, stripArticle(plan.germanName || plan.contactName) || "…", callReason(plan.goal))}”</em>
-            <p>Hello. This is {userName}&apos;s AI assistant. Have I reached {plan.contactName || "the right place"}?</p>
+            <em>“{firstLine(userName, false, stripArticle(plan.germanName || plan.contactName) || "…", callPurpose(plan.goal))}”</em>
+            <p>Hello. I&apos;m {userName}&apos;s AI assistant and have a short question. Have I reached {plan.contactName || "the right place"}?</p>
             <small>
-              Then it gives the short reason and asks: “{CONSENT_QUESTION}” (Is it OK if I record the call?) If their greeting already names
-              them, it skips the check. If they say no, Doch says goodbye and ends the call. If it hears a queue recording, it waits for a
-              person. Speaks German. Switches to English only if they ask.
+              Then it asks: “{CONSENT_QUESTION}” (May I record the call for this?) and asks your question. If their greeting already names
+              them, it skips the check. If they don&apos;t want to be recorded, Doch carries on and keeps no transcript. If they don&apos;t
+              want to talk to an AI, it says goodbye. If it hears a queue recording, it waits for a person. Speaks German. Switches to
+              English only if they ask.
             </small>
           </div>
           <p className="section-label">WHAT DOCH WILL SHARE</p>

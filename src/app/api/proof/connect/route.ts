@@ -8,7 +8,7 @@
 //
 // Answer fast (23 Oct 2026): the moment a person is heard, Twilio plays "Hallo, guten Tag."
 // (public/audio/hello-de.mp3, made with `npm run hello:make`) and then connects Doch DE,
-// whose First message goes on "Ich rufe für Herrn Ahmed an… Ich bin eine KI-Assistentin". Before this, the receptionist heard
+// whose First message goes on "Ich bin die KI-Assistentin von Herrn Ahmed und habe…". Before this, the receptionist heard
 // up to 3 s of silence after her greeting, said "Hallo?", and Doch's opening landed on top of it.
 
 import { after } from "next/server";
@@ -18,7 +18,7 @@ import { getCall, takeCallForConnect } from "@/lib/proof/calls";
 import { publishSafe } from "@/lib/proof/captions";
 import { callbackToken, publicBaseUrl } from "@/lib/proof/config";
 import { classifyPickup, PICKUP_ENDINGS, QUEUE_CAP_MS, type PickupKind } from "@/lib/proof/pickup";
-import { businessCheck, callReason, openingTail } from "@/lib/opening";
+import { businessCheck, callPurpose, callReason, openingTail } from "@/lib/opening";
 
 const xml = (body: string) =>
   new Response(body, { headers: { "content-type": "text/xml" } });
@@ -26,7 +26,7 @@ const xml = (body: string) =>
 const HANGUP = `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>`;
 
 // Played before Doch DE connects, so the person hears a reply straight away.
-// Must match the First message in ElevenLabs, which starts at "Ich rufe für" (see src/lib/opening.ts).
+// Must match the First message in ElevenLabs, which starts at "Ich bin die KI-Assistentin" (see src/lib/opening.ts).
 const helloClipUrl = () => `${publicBaseUrl()}/audio/hello-de.mp3`;
 
 // ElevenLabs returns TwiML like <Response><Connect>…</Connect></Response>. Put the hello in front.
@@ -126,6 +126,7 @@ export async function POST(request: Request) {
 
   const named = namedEarlier;
   const reason = callReason(taken.variables.call_goal ?? "");
+  const purpose = callPurpose(taken.variables.call_goal ?? "");
 
   const statusWrite = publishSafe(taken.id, {
     type: "status",
@@ -147,8 +148,9 @@ export async function POST(request: Request) {
         greeting: heard || "(nichts)",
         business_check: businessCheck(named, businessName),
         call_reason: reason,
-        // First message: "Ich rufe für {{user_name_dativ}} an{{opening_tail}}" (after the hello clip)
-        opening_tail: openingTail(named, businessName, reason),
+        call_purpose: purpose,
+        // First message: "Ich bin die KI-Assistentin von {{user_name_dativ}}{{opening_tail}}" (after the hello clip)
+        opening_tail: openingTail(named, businessName, purpose),
       },
     });
     const registerMs = Date.now() - registerStart;

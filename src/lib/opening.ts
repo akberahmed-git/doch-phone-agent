@@ -1,45 +1,52 @@
 // How Doch DE opens a call (fix 1, agreed Tue 20 Oct 2026, Doch DE v0.16).
 // Used by the server (dynamic variables) and by the plan screen (preview), so both say the same thing.
 //
-// What the business hears, in two parts (23 Oct 2026, "answer fast"):
+// What the business hears (23 Oct 2026, after 5 hang-ups in the intro: purpose first, short):
 //   1. "Hallo, guten Tag."  a recorded clip Twilio plays the moment a person is heard
 //      (public/audio/hello-de.mp3, `npm run hello:make`, played in /api/proof/connect)
-//   2. the ElevenLabs First message, fixed word for word:
-//      "Ich rufe für {{user_name_dativ}} an{{opening_tail}}"
-// (user_name_dativ: "Herrn Ahmed"; after "für" it's the same form)
-// and the server picks the tail. Both say "Ich bin eine KI-Assistentin." (AI Act Art. 50) before any
-// question and before anything about the matter:
-//   greeting didn't name the business: ". Ich bin eine KI-Assistentin. Bin ich richtig bei {{business_name}}?"
-//   greeting named the business:       ", {{call_reason}}. Ich bin eine KI-Assistentin. Wäre es in Ordnung, …?"
+//   2. the ElevenLabs First message, fixed word for word (AI Act Art. 50 disclosure first):
+//      "Ich bin die KI-Assistentin von {{user_name_dativ}}{{opening_tail}}"
+// and the server picks the tail:
+//   greeting named the business:       " und habe eine kurze Preisfrage. Darf ich das Gespräch dafür kurz aufzeichnen?"
+//   greeting didn't name the business: " und habe eine kurze Preisfrage. Bin ich richtig bei {{business_name}}?"
 //
-// Name first, AI second (Akber's decision, 23 Oct 2026, replacing D-012's "AI in the first sentence"):
-// "Hier ist die KI-Assistentin" as the very first words sounded like a robocall. Opening with who it's
-// for sounds like a customer; the disclosure still comes in the same breath, before any question.
+// Why: on 23 Oct every business that hung up did so in the intro, before Doch said what it wanted.
+// The old opening took up to 25 s (who for, AI, business check, reason, recording) before the point.
+// Now the AI line and the purpose come in one sentence, and the actual question follows their yes.
+// If they say no to recording, Doch carries on and keeps nothing (src/lib/no-recording.ts).
 
-// "aufzeichne" if Doch DE keeps call audio, "mitschreibe" if real calls keep the transcript only.
-// Change it here and in the v0.16 prompt together (handoff 20 Oct, check 1).
 import { dative } from "./intro";
 
-export const RECORD_VERB = "aufzeichne";
+// Johanna is a female voice, so "Assistentin". Must match the First message in ElevenLabs.
+export const ASSISTANT = "die KI-Assistentin";
 
-// "eine", not "seine/ihre": works whoever the user is. Johanna is a female voice, so "Assistentin".
-export const AI_LINE = "Ich bin eine KI-Assistentin.";
+export const CONSENT_QUESTION = "Darf ich das Gespräch dafür kurz aufzeichnen?";
 
-// How Doch says who it's calling for. Must match the First message in ElevenLabs.
-export function callingFor(name: string): string {
-  return `Ich rufe für ${dative(name)} an`;
+// Asking whether you need an appointment is a question, not a booking ("without an appointment",
+// "do I need an appointment"). On 23 Oct a flu-jab question to a pharmacy came out as "wegen eines Termins".
+function bookingIntent(g: string): boolean {
+  const cleaned = g.replace(/(without|need|needs|require|requires|need to make|have to make|necessary to make) (an |a )?(appointment|booking)/g, " ");
+  return /(book |book\b|booking|make an appointment|get an appointment|schedule|reschedule|cancel my|appointment for|slot|termin (vereinbaren|machen|buchen)|einen termin)/.test(cleaned);
 }
 
-export const CONSENT_QUESTION = `Wäre es in Ordnung, wenn ich das Gespräch ${RECORD_VERB}?`;
+type Kind = "price" | "repair" | "appointment" | "other";
 
-// A short reason, said after the user's name: "…von Akber Ahmed, mit einer kurzen Preisfrage."
-// Read from the goal (written in English, sometimes German). When unsure, the neutral fallback.
-export function callReason(goal: string): string {
+function kindOf(goal: string): Kind {
   const g = ` ${goal.toLowerCase()} `;
-  if (/(price|prices|pricing|cost|costs|how much|quote|preis|kosten|kostet|angebot)/.test(g)) return "mit einer kurzen Preisfrage";
-  if (/(repair|fix |fixed|broken|leak|leaking|not working|doesn't work|defekt|kaputt|reparatur|undicht|tropft)/.test(g)) return "wegen einer Reparatur";
-  if (/(appointment|book|booking|check-up|checkup|slot|reschedule|cancel my|termin|vereinbaren)/.test(g)) return "wegen eines Termins";
-  return "mit einer kurzen Frage";
+  if (/(price|prices|pricing|cost|costs|how much|quote|preis|kosten|kostet|angebot)/.test(g)) return "price";
+  if (/(repair|fix |fixed|broken|leak|leaking|not working|doesn't work|defekt|kaputt|reparatur|undicht|tropft)/.test(g)) return "repair";
+  if (bookingIntent(g)) return "appointment";
+  return "other";
+}
+
+// What Doch has: "…und habe eine kurze Preisfrage." Read from the goal (English, sometimes German).
+export function callPurpose(goal: string): string {
+  return { price: "eine kurze Preisfrage", repair: "eine Frage zu einer Reparatur", appointment: "eine Frage zu einem Termin", other: "eine kurze Frage" }[kindOf(goal)];
+}
+
+// The older form, still a dynamic variable for prompt lines that say "Ich rufe {{call_reason}} an".
+export function callReason(goal: string): string {
+  return { price: "mit einer kurzen Preisfrage", repair: "wegen einer Reparatur", appointment: "wegen eines Termins", other: "mit einer kurzen Frage" }[kindOf(goal)];
 }
 
 // The business check Doch DE sees in its prompt. A question means the First message ended with it.
@@ -47,13 +54,11 @@ export function businessCheck(named: boolean, businessName: string): string {
   return named ? "(nicht nötig)" : `Bin ich richtig bei ${businessName}?`;
 }
 
-export function openingTail(named: boolean, businessName: string, reason: string): string {
-  return named
-    ? `, ${reason}. ${AI_LINE} ${CONSENT_QUESTION}`
-    : `. ${AI_LINE} ${businessCheck(false, businessName)}`;
+export function openingTail(named: boolean, businessName: string, purpose: string): string {
+  return named ? ` und habe ${purpose}. ${CONSENT_QUESTION}` : ` und habe ${purpose}. ${businessCheck(false, businessName)}`;
 }
 
 // The whole first line as the business hears it (clip plus First message), for the plan screen.
-export function firstLine(userName: string, named: boolean, businessName: string, reason: string): string {
-  return `Hallo, guten Tag. ${callingFor(userName)}${openingTail(named, businessName, reason)}`;
+export function firstLine(userName: string, named: boolean, businessName: string, purpose: string): string {
+  return `Hallo, guten Tag. Ich bin ${ASSISTANT} von ${dative(userName)}${openingTail(named, businessName, purpose)}`;
 }
