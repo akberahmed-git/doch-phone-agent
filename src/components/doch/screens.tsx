@@ -223,7 +223,7 @@ export function IntroChoice({
 
 const sampleRows: Array<[string, string, string, SampleReportKind]> = [
   ["Hausverwaltung Müller", "Technician booked · Thu 15 Oct, 10:00", "Done", "done"],
-  ["Praxis Dr. Yilmaz", "Prescription is on your health card", "Done", "done"],
+  ["Praxis Dr. Yilmaz", "Prescription is on your health card", "Done", "prescription"],
   ["Saal Digital", "They'll email the invoice by Friday", "Follow up", "follow-up"],
   ["Bürgeramt Mitte", "No one picked up", "No answer", "no-answer"],
   ["Zahnarzt Praxis Nord", "Reception declined the call", "Didn't want an AI", "declined"],
@@ -621,6 +621,7 @@ export function EditPlanSheet({ plan, who, close, save, showErrors }: { plan: Pl
 
 const sampleReportContent: Record<SampleReportKind, { title: string; line: string; chip?: string }> = {
   done: { title: "Technician booked", line: "Thu 15 Oct, 10:00", chip: "Done" },
+  prescription: { title: "Prescription is ready", line: "It's on your health card. Any pharmacy can read it.", chip: "Done" },
   "no-answer": { title: "No one picked up", line: "Doch let it ring for 45 seconds. Nothing was shared.", chip: "No answer" },
   declined: { title: "They didn't want to talk to an AI", line: "Doch said goodbye politely. Here's their number if you want to call yourself.", chip: "Didn't want an AI" },
   "hung-up": { title: "The call ended early", line: "They hung up after 0:38. Doch got as far as explaining the request.", chip: "Hung up" },
@@ -655,7 +656,15 @@ export function SampleReport({ kind, done, again }: { kind: SampleReportKind; do
             </div>
           </>
         )}
-        {(detailed || kind === "declined") && (
+        {kind === "prescription" && (
+          <>
+            <p className="section-label">WHAT THEY TOLD YOU</p>
+            <div className="list-section report-group">
+              <p>Your prescription is on your health card. Any pharmacy can read it, so you don&apos;t need a paper copy.</p>
+            </div>
+          </>
+        )}
+        {(detailed || kind === "declined" || kind === "prescription") && (
           <>
             <p className="section-label">WHAT WAS SHARED</p>
             <div className="list-section report-group simple-rows">
@@ -709,8 +718,8 @@ export function SampleReport({ kind, done, again }: { kind: SampleReportKind; do
         <p className="test-note">Sample call, shown because “Show sample calls” is on in Profile.</p>
       </main>
       <div className="report-action">
-        {kind !== "declined" && kind !== "follow-up" && <PrimaryButton onClick={again}>{kind === "no-answer" ? "Try again" : "Call again"}</PrimaryButton>}
-        <button className={kind === "declined" || kind === "follow-up" ? "primary-button" : "text-link"} type="button" onClick={done}>
+        {kind !== "declined" && kind !== "follow-up" && kind !== "prescription" && <PrimaryButton onClick={again}>{kind === "no-answer" ? "Try again" : "Call again"}</PrimaryButton>}
+        <button className={kind === "declined" || kind === "follow-up" || kind === "prescription" ? "primary-button" : "text-link"} type="button" onClick={done}>
           Done
         </button>
       </div>

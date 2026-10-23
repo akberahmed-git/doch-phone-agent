@@ -107,4 +107,4 @@ export type FinishedCall = {
 
 export type RecordLine = { speaker: "business" | "doch"; text: string; english?: string };
 
-export type SampleReportKind = "done" | "no-answer" | "declined" | "hung-up" | "follow-up";
+export type SampleReportKind = "done" | "prescription" | "no-answer" | "declined" | "hung-up" | "follow-up";
