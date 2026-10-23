@@ -285,7 +285,7 @@ export function ChoiceField<V extends string>({
 }: {
   label: ReactNode;
   name: string;
-  options: Array<{ value: V; label: string }>;
+  options: Array<{ value: V; label: string; hint?: string }>;
   value: V;
   onChange: (value: V) => void;
   other: string;
@@ -311,7 +311,14 @@ export function ChoiceField<V extends string>({
               onOtherChange("");
             }}
           />
-          <span>{o.label}</span>
+          {o.hint ? (
+            <span className="radio-text">
+              <span>{o.label}</span>
+              <small lang="de">{o.hint}</small>
+            </span>
+          ) : (
+            <span>{o.label}</span>
+          )}
         </label>
       ))}
       <input
@@ -327,6 +334,43 @@ export function ChoiceField<V extends string>({
           onChange(otherValue);
         }}
       />
+      {error && (
+        <small className="field-message" role="alert">
+          {error}
+        </small>
+      )}
+    </div>
+  );
+}
+
+// A plain radio group with no free-text option, e.g. "Frau Malone / Herr Malone / Jo Malone".
+export function RadioField<V extends string>({
+  label,
+  name,
+  options,
+  value,
+  onChange,
+  error,
+}: {
+  label: ReactNode;
+  name: string;
+  options: Array<{ value: V; label: string }>;
+  value: V;
+  onChange: (value: V) => void;
+  error?: string | null;
+}) {
+  const id = useId();
+  return (
+    <div className={`field choice-field ${error ? "invalid" : ""}`} role="radiogroup" aria-labelledby={`${id}-label`}>
+      <span className="field-label" id={`${id}-label`}>
+        {label}
+      </span>
+      {options.map((o) => (
+        <label className="radio-row" key={o.value}>
+          <input type="radio" name={name} checked={value === o.value} onChange={() => onChange(o.value)} />
+          <span>{o.label}</span>
+        </label>
+      ))}
       {error && (
         <small className="field-message" role="alert">
           {error}
