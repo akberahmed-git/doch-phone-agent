@@ -143,9 +143,7 @@ export function Shell({
   return (
     <div className={`screen ${current ? "with-nav" : ""} ${className}`}>
       <StatusBar />
-      <div className="brand-bar">
-        <Logo />
-      </div>
+      <div className="brand-bar" />
       {children}
       {current && navigate && <BottomNav current={current} navigate={navigate} />}
     </div>

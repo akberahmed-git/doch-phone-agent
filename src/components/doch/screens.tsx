@@ -79,7 +79,7 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
         {step === 1 && (
           <div className="setup-step">
             <div>
-              <p className="eyebrow">STEP 1 OF 3</p>
+              <p className="eyebrow">Step 1 of 3</p>
               <h1>Your number</h1>
             </div>
             <div className="form-section">
@@ -113,7 +113,7 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
         {step === 3 && (
           <div className="setup-step about-step">
             <div>
-              <p className="eyebrow">STEP 3 OF 3</p>
+              <p className="eyebrow">Step 3 of 3</p>
               <h1>About you</h1>
               <p className="intro about-why">Doch calls from the number you just verified, so businesses can call you back. Your email is for confirmations. Doch only shares what you allow in each call.</p>
             </div>
@@ -744,9 +744,7 @@ export function SampleReport({ kind, userName, email, done, again }: { kind: Sam
       </main>
       {kind !== "declined" && kind !== "follow-up" && kind !== "prescription" && (
         <div className="report-action">
-          <button className="secondary-button" type="button" onClick={again}>
-            {kind === "no-answer" ? "Try again" : "Call again"}
-          </button>
+          <PrimaryButton onClick={again}>{kind === "no-answer" ? "Try again" : "Call again"}</PrimaryButton>
         </div>
       )}
     </Shell>
@@ -1132,7 +1130,16 @@ export function Contacts({ contacts, navigate, openAdd, openDetail }: { contacts
               <div className="list-section">
                 {inGroup.map((contact) => (
                   <button className="contact-row" type="button" onClick={() => openDetail(contact)} key={contact.name}>
-                    <span>
+                    <span className="monogram" aria-hidden="true">
+                      {contact.name
+                        .split(/\s+/)
+                        .filter((w) => w && !w.endsWith("."))
+                        .slice(0, 2)
+                        .map((w) => w[0])
+                        .join("")
+                        .toUpperCase()}
+                    </span>
+                    <span className="contact-copy">
                       <strong>{contact.name}</strong>
                       <small>{(contact.connection || "First contact").split(" at")[0]}</small>
                     </span>

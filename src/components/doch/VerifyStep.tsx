@@ -193,7 +193,7 @@ export function VerifyStep({ mobile, verify, changeNumber, next }: { mobile: str
   return (
     <div className="setup-step">
       <div>
-        <p className="eyebrow">STEP 2 OF 3</p>
+        <p className="eyebrow">Step 2 of 3</p>
         <h1>{title}</h1>
         <p className="intro">{intro}</p>
       </div>
