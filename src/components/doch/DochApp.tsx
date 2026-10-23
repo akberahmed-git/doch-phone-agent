@@ -389,6 +389,7 @@ export default function DochApp() {
                 setSampleKind(kind);
                 setScreen("report");
               }}
+              retry={(c) => callAgain(c?.plan)}
             />
           )}
           {screen === "brief" && (

@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 export type MainScreen = "calls" | "brief" | "contacts" | "profile";
-type IconName = "calls" | "plus" | "contacts" | "profile" | "chevron" | "play";
+type IconName = "calls" | "plus" | "add" | "contacts" | "profile" | "chevron" | "play";
 
 // Line icons, drawn at 22px on a 24px grid (Two Voices, 23 Oct).
 const ICON_PATHS: Record<IconName, ReactNode> = {
@@ -14,6 +14,7 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <path d="M12 8.5v7M8.5 12h7" strokeLinecap="round" />
     </>
   ),
+  add: <path d="M12 5v14M5 12h14" strokeLinecap="round" />,
   contacts: (
     <>
       <circle cx="12" cy="9" r="3.5" />

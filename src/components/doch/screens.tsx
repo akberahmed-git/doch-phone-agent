@@ -270,9 +270,39 @@ export function callOutcome(call: FinishedCall): { line: string; pill: string } 
   }
 }
 
+// When a call happened, the way phone apps say it: 09:58 today, then Yesterday, a weekday this week, then the date.
 function dayLabel(ms: number) {
   const d = new Date(ms);
-  return d.toDateString() === new Date().toDateString() ? "Today" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const now = new Date();
+  const days = Math.round((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86_400_000);
+  if (days <= 0) return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (days === 1) return "Yesterday";
+  if (days < 7) return d.toLocaleDateString("en-GB", { weekday: "short" });
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+// What sits at the end of a call row (23 Oct): nothing to flag when it's done, just when it happened.
+// Calls worth trying again get a Try again button; anything else keeps its badge.
+const RETRY_PILLS = new Set(["No answer", "Busy", "Hung up", "In their queue", "Closed", "Failed"]);
+
+function CallRow({ name, line, pill, day, open, retry }: { name: string; line: string; pill: string; day: string; open: () => void; retry?: () => void }) {
+  const canRetry = Boolean(retry) && RETRY_PILLS.has(pill);
+  return (
+    <div className="call-row">
+      <button className="row-main" type="button" onClick={open}>
+        <span className="row-copy">
+          <strong>{name}</strong>
+          <small>{line}</small>
+        </span>
+        {!canRetry && <span className="row-trailing">{pill === "Done" || pill === "Finished" ? <small>{day}</small> : <StatusPill>{pill}</StatusPill>}</span>}
+      </button>
+      {canRetry && (
+        <button className="text-link row-action" type="button" onClick={retry}>
+          Try again
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function Calls({
@@ -283,6 +313,7 @@ export function Calls({
   openLive,
   openCall,
   openSample,
+  retry,
 }: {
   navigate: (screen: MainScreen) => void;
   live: { name: string; seconds: number; needsYou: boolean } | null;
@@ -291,6 +322,7 @@ export function Calls({
   openLive: () => void;
   openCall: (id: string) => void;
   openSample: (kind: SampleReportKind) => void;
+  retry?: (call: FinishedCall | null) => void;
 }) {
   const populated = showSamples || calls.length > 0;
   // Appointments Doch booked that haven't happened yet, soonest first.
@@ -347,40 +379,33 @@ export function Calls({
               {calls.map((call) => {
                 const outcome = callOutcome(call);
                 return (
-                  <button type="button" onClick={() => openCall(call.id)} key={call.id}>
-                    <span className="row-copy">
-                      <strong>{call.plan.contactName}</strong>
-                      <small>{outcome.line}</small>
-                    </span>
-                    <span className="row-trailing">
-                      <small>{dayLabel(call.finishedAt)}</small>
-                      <StatusPill>{outcome.pill}</StatusPill>
-                    </span>
-                  </button>
+                  <CallRow
+                    name={call.plan.contactName}
+                    line={outcome.line}
+                    pill={outcome.pill}
+                    day={dayLabel(call.finishedAt)}
+                    open={() => openCall(call.id)}
+                    retry={retry && (() => retry(call))}
+                    key={call.id}
+                  />
                 );
               })}
               {showSamples &&
                 sampleRows.map(([name, outcome, status, kind]) => (
-                  <button type="button" onClick={() => openSample(kind)} key={name}>
-                    <span className="row-copy">
-                      <strong>{name}</strong>
-                      <small>{outcome}</small>
-                    </span>
-                    <span className="row-trailing">
-                      <small>{kind === "done" ? "Today" : "12 Oct"}</small>
-                      <StatusPill>{status}</StatusPill>
-                    </span>
-                  </button>
+                  <CallRow
+                    name={name}
+                    line={outcome}
+                    pill={status}
+                    day={kind === "done" ? "09:58" : "12 Oct"}
+                    open={() => openSample(kind)}
+                    retry={retry && (() => retry(null))}
+                    key={name}
+                  />
                 ))}
             </section>
           )
         )}
       </main>
-      {populated && (
-        <button className="floating-add" type="button" aria-label="New call" onClick={() => navigate("brief")}>
-          <Icon name="plus" />
-        </button>
-      )}
     </Shell>
   );
 }
@@ -1079,7 +1104,7 @@ export function Contacts({ contacts, navigate, openAdd, openDetail }: { contacts
         <PageTitle
           action={
             <button className="title-add" type="button" onClick={openAdd} aria-label="Add contact">
-              <Icon name="plus" />
+              <Icon name="add" />
             </button>
           }
         >
