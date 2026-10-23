@@ -126,22 +126,35 @@ export function hasErrors(errors: Record<string, string | null>) {
   return Object.values(errors).some(Boolean);
 }
 
-export const PROXY_OPTIONS: Array<{ value: Plan["proxyChoice"]; label: string; reason: string }> = [
-  { value: "none", label: "Don't give a reason", reason: "" },
-  { value: "german", label: "My German isn't strong enough for this", reason: "Their German isn't strong enough for a call like this." },
-  { value: "busy", label: "I'm at work and can't call", reason: "They're at work and can't make the call themselves." },
+// Why the user isn't calling themselves, chosen once in setup (22 Oct), options settled 23 Oct.
+// Each option shows the sentence Doch says, and that German sentence is what Doch DE gets, so the screen and the call match.
+// "who" is how Doch introduces the user, e.g. "Frau Malone".
+const PROXY_LINES: Array<{ value: Exclude<Plan["proxyChoice"], "" | "other">; label: string; german: (who: string) => string }> = [
+  { value: "german", label: "My German isn't good enough for phone calls", german: (who) => `${who} spricht leider nicht so gut Deutsch.` },
+  { value: "busy", label: "I'm busy at work during their hours", german: (who) => `${who} ist während Ihrer Öffnungszeiten bei der Arbeit.` },
+  { value: "none", label: "Just say I asked Doch to handle it", german: (who) => `${who} hat mich gebeten, das zu übernehmen.` },
 ];
 
-// What Doch DE gets as proxy_reason. English is fine: Doch says it in German.
-export function proxyReasonFor(plan: Plan) {
+export const PROXY_OPTIONS: Array<{ value: Plan["proxyChoice"]; label: string }> = PROXY_LINES.map(({ value, label }) => ({ value, label }));
+
+// The options with the German line under each one.
+export function proxyOptions(who: string): Array<{ value: Plan["proxyChoice"]; label: string; hint: string }> {
+  const name = who.trim() || "Ihr Name";
+  return PROXY_LINES.map((o) => ({ value: o.value, label: o.label, hint: `„${o.german(name)}“` }));
+}
+
+// What Doch DE gets as proxy_reason: the German sentence for a chosen option, the user's own words for "other"
+// (Doch says those in German), "" when nothing is chosen.
+export function proxyReasonFor(plan: Plan, who: string) {
   if (plan.proxyChoice === "other") return plan.proxyOther.trim();
-  return PROXY_OPTIONS.find((o) => o.value === plan.proxyChoice)?.reason ?? "";
+  const line = PROXY_LINES.find((o) => o.value === plan.proxyChoice);
+  return line && who.trim() ? line.german(who.trim()) : "";
 }
 
 export function proxyLabelFor(plan: Pick<Plan, "proxyChoice" | "proxyOther">) {
   if (plan.proxyChoice === "") return "Not set, so Doch won't give a reason";
   if (plan.proxyChoice === "other") return plan.proxyOther.trim() || "Not set";
-  return PROXY_OPTIONS.find((o) => o.value === plan.proxyChoice)?.label ?? "Don't give a reason";
+  return PROXY_OPTIONS.find((o) => o.value === plan.proxyChoice)?.label ?? "Not set";
 }
 
 export function formatAddress(a: Address) {

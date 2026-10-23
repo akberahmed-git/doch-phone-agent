@@ -5,12 +5,13 @@
 // The plan sheet and the call report use real data.
 
 import { useEffect, useRef, useState } from "react";
-import { ChoiceField, PhoneField, SelectField, TextField, useValidation } from "./fields";
+import { ChoiceField, PhoneField, RadioField, SelectField, TextField, useValidation } from "./fields";
+import { dative, introName, joinName, salutationOptions, splitFullName, surnameHint, type Salutation } from "@/lib/intro";
 import { Transcript } from "./LiveCall";
-import { CONSENT_QUESTION, callReason, firstLine } from "@/lib/opening";
+import { ASSISTANT, CONSENT_QUESTION, callReason, firstLine } from "@/lib/opening";
 import { stripArticle } from "@/lib/germanName";
 import { VerifyStep, useVerification } from "./VerifyStep";
-import { PROXY_OPTIONS, emailError, formatAddress, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, requiredError } from "./validation";
+import { emailError, formatAddress, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, proxyOptions, requiredError } from "./validation";
 import type { FinishedCall, Plan, Profile, QuestionItem, SampleReportKind } from "./types";
 import type { CallStage } from "@/lib/summary";
 import { BackButton, Icon, PageTitle, PrimaryButton, SheetFrame, Shell, StatusBar, StatusPill, formatTime, type MainScreen } from "./ui";
@@ -22,7 +23,12 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
   const [step, setStep] = useState(0);
   const [mobile, setMobile] = useState(profile.mobile || "+49");
   const verify = useVerification(mobile);
-  const [fullName, setFullName] = useState(profile.fullName);
+  // First name and surname are separate fields (23 Oct), so Doch never has to guess where the surname starts.
+  const earlier = splitFullName(profile.fullName);
+  const [firstName, setFirstName] = useState(profile.firstName ?? earlier.firstName);
+  const [surname, setSurname] = useState(profile.surname ?? earlier.surname);
+  // Nothing pre-selected: we can't tell from a name, and a wrong guess is worse than asking.
+  const [salutation, setSalutation] = useState<Salutation>(profile.salutation ?? "");
   const [email, setEmail] = useState(profile.email);
   const [street, setStreet] = useState(profile.address.street);
   const [part, setPart] = useState(profile.address.part);
@@ -36,12 +42,14 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
 
   const step1 = useValidation({ mobile: phoneError(mobile, "own") }, { mobile: !parsePhone(mobile).digits });
   const step3Errors = {
-    fullName: requiredError(fullName, "Add your full name. Doch says it when it calls."),
+    firstName: requiredError(firstName, "Add your first name."),
+    surname: requiredError(surname, "Add your surname. Doch uses it when it calls."),
+    salutation: !salutation ? "Pick one. It's how Doch introduces you." : null,
     email: emailError(email),
     postcode: postcodeError(postcode),
     proxy: !proxyChoice ? "Pick one. You can change it for any call." : proxyChoice === "other" && !proxyOther.trim() ? "Write the reason, or pick one above." : null,
   };
-  const step3 = useValidation(step3Errors, { fullName: !fullName.trim(), email: !email.trim(), postcode: !postcode, proxy: !proxyChoice });
+  const step3 = useValidation(step3Errors, { firstName: !firstName.trim(), surname: !surname.trim(), salutation: !salutation, email: !email.trim(), postcode: !postcode, proxy: !proxyChoice });
 
   return (
     <div className="screen setup-screen">
@@ -110,7 +118,9 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
               <p className="intro about-why">Doch calls from the number you just verified, so businesses can call you back. Your email is for confirmations. Doch only shares what you allow in each call.</p>
             </div>
             <div className="form-section compact">
-              <TextField label="Full name" value={fullName} onChange={setFullName} autoComplete="name" error={step3.show("fullName") ? requiredError(fullName, "Add your full name. Doch says it when it calls.") : null} onBlur={step3.blur("fullName")} />
+              <TextField label="First name" value={firstName} onChange={setFirstName} autoComplete="given-name" error={step3.show("firstName") ? step3Errors.firstName : null} onBlur={step3.blur("firstName")} />
+              <TextField label="Surname" value={surname} onChange={setSurname} autoComplete="family-name" hint={surnameHint} error={step3.show("surname") ? step3Errors.surname : null} onBlur={step3.blur("surname")} />
+              <IntroChoice firstName={firstName} surname={surname} value={salutation} onChange={setSalutation} name="setup-intro" error={step3.show("salutation") ? step3Errors.salutation : null} />
               <TextField label="Email" value={email} onChange={setEmail} type="email" inputMode="email" autoComplete="email" error={step3.show("email") ? emailError(email) : null} onBlur={step3.blur("email")} />
               <TextField label="Street and number (optional)" value={street} onChange={setStreet} autoComplete="street-address" hint="Add it if you'll call your landlord, building manager or a repair service. Doch only says it when a call needs it." />
               <TextField label="Building part (optional)" value={part} onChange={setPart} placeholder="e.g. Hinterhaus" />
@@ -122,7 +132,7 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
               <ChoiceField
                 label="If a business asks why you're not calling yourself, Doch can say"
                 name="setup-proxy"
-                options={PROXY_OPTIONS}
+                options={proxyOptions(introName({ firstName, surname, salutation }))}
                 value={proxyChoice}
                 onChange={setProxyChoice}
                 other={proxyOther}
@@ -135,7 +145,10 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
             <p className="supporting proxy-hint">Doch only says this if they ask. You can change it on the plan before any call.</p>
             <div className="setup-actions">
               <PrimaryButton onClick={() => step3.submit(container.current, () => onDone({
-                      fullName: fullName.trim(),
+                      fullName: joinName(firstName, surname),
+                      firstName: firstName.trim(),
+                      surname: surname.trim(),
+                      salutation,
                       email: email.trim(),
                       mobile,
                       verified: true,
@@ -149,6 +162,60 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
         )}
       </main>
     </div>
+  );
+}
+
+/* ---------- How Doch introduces you (23 Oct) ---------- */
+
+// Builds "Frau Malone / Herr Malone / Jo Malone" live from the name, with a preview of Doch's first words.
+export function IntroChoice({
+  firstName,
+  surname,
+  value,
+  onChange,
+  name,
+  error,
+}: {
+  firstName: string;
+  surname: string;
+  value: Salutation;
+  onChange: (value: Salutation) => void;
+  name: string;
+  error?: string | null;
+}) {
+  const options = salutationOptions(firstName, surname);
+  if (!options.length) {
+    return (
+      <div className="field">
+        <span className="field-label">How Doch introduces you</span>
+        <small className="field-hint">Add your first name and surname to choose.</small>
+      </div>
+    );
+  }
+  const who = introName({ firstName, surname, salutation: value });
+  return (
+    <>
+      <RadioField
+        label={<>On calls, German businesses say &ldquo;Frau&rdquo; or &ldquo;Herr&rdquo; before your surname. Which should Doch use?</>}
+        name={name}
+        options={options}
+        value={value}
+        onChange={onChange}
+        error={error}
+      />
+      <div className="intro-preview" aria-live="polite">
+        <small>Doch will say</small>
+        {value ? (
+          <>
+            <em lang="de">&bdquo;Hier ist {ASSISTANT} von {dative(who)}.&ldquo;</em>
+            <span>This is {who}&apos;s AI assistant.</span>
+          </>
+        ) : (
+          <span>Pick one to see how Doch introduces you.</span>
+        )}
+      </div>
+      <small className="field-hint">When you book something, Doch gives your full name and spells it if asked. Friends and family hear your first name.</small>
+    </>
   );
 }
 
@@ -454,7 +521,8 @@ export function PlanSheet({
   );
 }
 
-export function EditPlanSheet({ plan, close, save, showErrors }: { plan: Plan; close: () => void; save: (plan: Plan) => void; showErrors: boolean }) {
+// who: how Doch introduces the user, e.g. "Frau Malone", for the German line under each reason.
+export function EditPlanSheet({ plan, who, close, save, showErrors }: { plan: Plan; who: string; close: () => void; save: (plan: Plan) => void; showErrors: boolean }) {
   const [draft, setDraft] = useState(plan);
   const container = useRef<HTMLDivElement>(null);
   const errors = planErrors(draft);
@@ -534,7 +602,7 @@ export function EditPlanSheet({ plan, close, save, showErrors }: { plan: Plan; c
           <ChoiceField
             label="If they ask why you're not calling yourself"
             name="proxy"
-            options={PROXY_OPTIONS}
+            options={proxyOptions(who)}
             value={draft.proxyChoice}
             onChange={(value) => setDraft((d) => ({ ...d, proxyChoice: value }))}
             other={draft.proxyOther}
@@ -1178,7 +1246,7 @@ export function ProfileScreen({
       <main className="screen-scroll">
         <PageTitle>About you</PageTitle>
         <div className="list-section profile-list">
-          <ProfileRow label="Full name" value={profile.fullName} note="all calls" />
+          <ProfileRow label="Name" value={profile.fullName || "Not set"} note="all calls" />
           <ProfileRow label="Address" value={formatAddress(profile.address) || "not saved"} note="shared only when you allow it" />
           <button className="profile-row mobile-row" type="button" onClick={restartSetup}>
             <strong>Mobile</strong>
@@ -1205,12 +1273,23 @@ export function ProfileScreen({
             </span>
           </button>
         </div>
+        <p className="section-label">HOW DOCH INTRODUCES YOU</p>
+        <div className="form-section compact">
+          <IntroChoice
+            firstName={profile.firstName ?? splitFullName(profile.fullName).firstName}
+            surname={profile.surname ?? splitFullName(profile.fullName).surname}
+            value={profile.salutation ?? ""}
+            onChange={(value) => updateProfile({ salutation: value })}
+            name="profile-intro"
+          />
+        </div>
+        {!profile.salutation && <p className="footer-copy proxy-note">Not set yet, so Doch says your full name.</p>}
         <p className="section-label">IF THEY ASK WHY YOU&apos;RE NOT CALLING</p>
         <div className="form-section compact">
           <ChoiceField
             label="Doch can say"
             name="profile-proxy"
-            options={PROXY_OPTIONS}
+            options={proxyOptions(introName(profile))}
             value={profile.proxyChoice ?? ""}
             onChange={(value) => updateProfile({ proxyChoice: value })}
             other={profile.proxyOther ?? ""}

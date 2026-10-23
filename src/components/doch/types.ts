@@ -1,6 +1,7 @@
 // Shared types for the Doch app screens.
 
 import type { CallSummary } from "@/lib/summary";
+import type { Salutation } from "@/lib/intro";
 
 // What Doch DE gets for one call. Until the Doch EN hand-over is built,
 // the user fills these in by hand on the plan sheet. Everything is in English
@@ -27,7 +28,13 @@ export type Plan = {
 export type Address = { street: string; part: string; floor: string; postcode: string; city: string };
 // callerPass: signed by the server when this browser verified the number. Needed to place calls.
 export type Profile = {
+  // First name plus surname. Kept for everything that shows or says the whole name.
   fullName: string;
+  // Split since 23 Oct so Doch knows the surname. Missing for people set up earlier (DochApp splits fullName).
+  firstName?: string;
+  surname?: string;
+  // How Doch introduces them to businesses: "Frau Malone", "Herr Malone" or "Jo Malone". "" = not chosen yet.
+  salutation?: Salutation;
   email: string;
   mobile: string;
   verified: boolean;

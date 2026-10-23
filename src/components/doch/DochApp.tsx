@@ -27,6 +27,7 @@ import type { FinishedCall, Plan, Profile, SampleReportKind } from "./types";
 import type { MainScreen } from "./ui";
 import { useLiveCall } from "./useLiveCall";
 import { stripArticle } from "@/lib/germanName";
+import { firstNameOf, introName } from "@/lib/intro";
 
 type Screen = "setup" | MainScreen | "live" | "report";
 
@@ -305,7 +306,13 @@ export default function DochApp() {
   function startCall() {
     setPlanOpen(false);
     setScreen("live");
-    start(plan, profile.fullName, profile.verified ? profile.mobile : undefined, profile);
+    start(plan, spokenName(plan), profile.verified ? profile.mobile : undefined, profile);
+  }
+
+  // How Doch names the user on this call: "Frau Malone" (their choice in setup) on business calls,
+  // the first name on personal calls. Full name until they've chosen.
+  function spokenName(p: Plan) {
+    return p.personal ? firstNameOf(profile) || profile.fullName : introName(profile);
   }
 
   function finishReport() {
@@ -392,7 +399,7 @@ export default function DochApp() {
               navigate={navigate}
               openPlan={() => setPlanOpen(true)}
               openAdd={() => setAddOpen(true)}
-              firstName={profile.fullName.split(" ")[0] || "there"}
+              firstName={firstNameOf(profile) || "there"}
               fullName={profile.fullName}
               connection={plan.connection}
               onBriefed={(fields, typed) => {
@@ -451,7 +458,7 @@ export default function DochApp() {
           {planOpen && (
             <PlanSheet
               plan={plan}
-              userName={profile.fullName}
+              userName={spokenName(plan)}
               onClose={() => setPlanOpen(false)}
               onCall={startCall}
               onEdit={(showErrors) => setEditOpen(showErrors ? "errors" : "plain")}
@@ -461,6 +468,7 @@ export default function DochApp() {
           {editOpen && (
             <EditPlanSheet
               plan={plan}
+              who={spokenName(plan)}
               showErrors={editOpen === "errors"}
               close={() => setEditOpen(false)}
               save={(next) => {

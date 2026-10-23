@@ -2,13 +2,16 @@
 // Used by the server (dynamic variables) and by the plan screen (preview), so both say the same thing.
 //
 // The ElevenLabs First message is fixed word for word (AI Act Art. 50 disclosure):
-//   "Hallo, guten Tag. Hier ist die KI-Assistentin von {{user_name}}{{opening_tail}}"
+//   "Hallo, guten Tag. Hier ist die KI-Assistentin von {{user_name_dativ}}{{opening_tail}}"
+// (user_name_dativ: "Herrn Ahmed" after "von"; v0.18, 23 Oct)
 // and the server picks the tail:
 //   greeting didn't name the business: ". Bin ich richtig bei {{business_name}}?"
 //   greeting named the business:       ", {{call_reason}}. Wäre es in Ordnung, wenn ich das Gespräch aufzeichne?"
 
 // "aufzeichne" if Doch DE keeps call audio, "mitschreibe" if real calls keep the transcript only.
 // Change it here and in the v0.16 prompt together (handoff 20 Oct, check 1).
+import { dative } from "./intro";
+
 export const RECORD_VERB = "aufzeichne";
 
 export const ASSISTANT = "die KI-Assistentin"; // Johanna is a female voice. Must match the First message in ElevenLabs
@@ -36,5 +39,5 @@ export function openingTail(named: boolean, businessName: string, reason: string
 
 // The whole first line, for the plan screen.
 export function firstLine(userName: string, named: boolean, businessName: string, reason: string): string {
-  return `Hallo, guten Tag. Hier ist ${ASSISTANT} von ${userName}${openingTail(named, businessName, reason)}`;
+  return `Hallo, guten Tag. Hier ist ${ASSISTANT} von ${dative(userName)}${openingTail(named, businessName, reason)}`;
 }
