@@ -596,6 +596,9 @@
 /* Room for the pill, so captions stay above it */
 .live-screen .captions { padding-bottom: 76px; }
 .live-screen .latest-pill { bottom: 66px; }
+/* Lines scrolling up fade out under the status line instead of being cut off right under it (25 Oct) */
+.live-screen .captions { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px); mask-image: linear-gradient(to bottom, transparent 0, #000 16px); }
+.live-screen .live-stage { margin-bottom: 4px; }
 
 /* Report: "If they call back" card and the spam note (fixes 5 and 6) */
 .callback-card .callback-line { padding: 10px 12px; border-radius: 12px; background: var(--their-soft); color: var(--their-strong); }
