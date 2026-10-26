@@ -41,6 +41,7 @@ export function Icon({ name }: { name: IconName }) {
 }
 
 // The Doch logo: two overlapping voices (teal for them, coral for Doch) and the wordmark.
+// The overlap is its own flat shape in teal-800: the conversation happens on their side (decision 24 Oct).
 export function Logo({ className = "" }: { className?: string }) {
   return (
     <span className={`logo ${className}`} role="img" aria-label="Doch">
@@ -52,7 +53,7 @@ export function Logo({ className = "" }: { className?: string }) {
         </defs>
         <circle cx="30" cy="32" r="28" fill="#2790A5" />
         <circle cx="54" cy="32" r="28" fill="#EC6E55" />
-        <circle cx="54" cy="32" r="28" fill="#243E37" clipPath="url(#doch-logo-their)" />
+        <circle cx="54" cy="32" r="28" fill="#0E4B58" clipPath="url(#doch-logo-their)" />
       </svg>
       <span className="wordmark">Doch</span>
     </span>
