@@ -2,7 +2,7 @@
    Everything sits under .doch-root so it never leaks into other pages (like /proof). */
 
 .doch-root {
-  /* Two Voices tokens (design system "Doch Two Voices", 23 Oct). Teal is the business, coral is Doch and you. */
+  /* Two Voices tokens (design system "Doch Two Voices", 23 Oct). Teal is the business, coral is Doch, you stay neutral (white). */
   --canvas: #faf7f2;
   --surface: #ffffff;
   --ink: #1f1b17;
@@ -168,9 +168,9 @@
 @keyframes doch-bars { 50% { height: 15px; opacity: .55; } }
 .listening-label { text-align: center; color: var(--muted); font-size: 15px; line-height: 20px; font-weight: 600; }
 .brief-chat { margin-top: 36px; display: flex; flex-direction: column; gap: 12px; }
-/* Doch is white on the left; you are coral-200 on the right, as in any chat. */
-.brief-message { max-width: 86%; padding: 12px 16px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-card); align-self: flex-start; animation: doch-fade-in .65s ease-out; }
-.brief-message.you { align-self: flex-end; background: var(--yours-200); box-shadow: none; }
+/* Doch is coral-200 on the left, the same coral it has on every screen. You are white on the right, the quiet side, as in most AI chats. */
+.brief-message { max-width: 86%; padding: 12px 16px; border-radius: 18px; background: var(--yours-200); align-self: flex-start; animation: doch-fade-in .65s ease-out; }
+.brief-message.you { align-self: flex-end; background: var(--surface); box-shadow: inset 0 0 0 .5px var(--line), var(--shadow-card); }
 .brief-message small { display: block; margin-bottom: 4px; color: var(--yours-text); font-size: 13px; line-height: 18px; font-weight: 600; }
 .brief-message p { font-size: 17px; line-height: 24px; }
 .orb-mode-1 { animation: doch-thinking 1.6s ease-in-out infinite; }

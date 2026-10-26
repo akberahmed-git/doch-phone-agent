@@ -40,7 +40,7 @@ export function Icon({ name }: { name: IconName }) {
   );
 }
 
-// The Doch logo: two overlapping voices (teal for them, coral for Doch and you) and the wordmark.
+// The Doch logo: two overlapping voices (teal for them, coral for Doch) and the wordmark.
 export function Logo({ className = "" }: { className?: string }) {
   return (
     <span className={`logo ${className}`} role="img" aria-label="Doch">
