@@ -1346,7 +1346,7 @@ export function ProfileScreen({
             <Icon name="chevron" />
           </button>
           <ProfileRow label="Email" value={profile.email} note="required" />
-          <ProfileRow label="Date of birth" value="not saved" note="doctors only, asked each time" />
+          <ProfileRow label="Date of birth" value="never shared" note="Doch won't say it on a call" />
           <ProfileRow label="Tenant number" value="not saved" note="" />
           <button className="profile-toggle-row" type="button" onClick={() => setShowSamples(!showSamples)} aria-pressed={showSamples}>
             <span>
