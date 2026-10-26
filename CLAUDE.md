@@ -13,15 +13,15 @@ Solo portfolio project by Akber. Hard stop Sun 1 Nov 2026. Keep scope tight.
 - ElevenLabs Agents: two agents, both on Claude Sonnet 5
   - Doch EN: English briefing in the browser
   - Doch DE: the German phone call
-- Live captions: Twilio `<Start><Transcription>` (Deepgram nova-3, `de-DE`, both tracks, partial results), translated to English on our server. `multi` mislabelled one-word answers as other languages, so it's off
+- Live captions: the live call screen shows ElevenLabs' own transcript, polled through `/api/proof/live` (since 16 Oct). Twilio `<Start><Transcription>` (Deepgram nova-3, `de-DE`, both tracks, partial results), translated on our server, still runs as the fallback. `multi` mislabelled one-word answers as other languages, so it's off
 - Report transcript: ElevenLabs' own transcript of the call, found by our `call_id` dynamic variable. Live captions are only the fallback
 
 ## How a call works
 1. User briefs Doch EN. Its Data Collection fields arrive in the post-call webhook as `analysis.data_collection_results`.
 2. Those become the plan card and Doch DE's dynamic variables: `user_name`, `business_name`, `call_goal`, `cleared_details`, `available_times`, `proxy_reason`. At pickup the server adds `greeting`, `business_check`, `call_reason` and `opening_tail` (see `src/lib/opening.ts`).
 3. Our server places the call through the Twilio API using ElevenLabs "register call", with our own TwiML wrapping it (transcription first, then connect to Doch DE). Before Doch speaks, `/api/proof/connect` classifies what picked up (`src/lib/proof/pickup.ts`): it waits out queue recordings (max 2 minutes) and hangs up on closed messages and keypad menus.
-4. Twilio posts each utterance to our callback (with the call's ID in the URL). We translate it, save German plus English to Supabase, and the live call screen picks it up.
-5. Take-over is our own Twilio redirect to the user's phone.
+4. Twilio posts each utterance to our callback (with the call's ID in the URL). We translate it and save German plus English to Supabase as the fallback captions. The live call screen polls `/api/proof/live` for ElevenLabs' transcript.
+5. No take-over. The user never joins the call. When Doch needs them, it asks through the Needs you sheet (`ask_user`, D-013).
 
 ## Rules
 - Never put the Twilio Account SID, Auth Token or any API key in code, commits, logs or this file. Secrets live in `.env.local` and in Vercel env vars only.
