@@ -15,16 +15,23 @@
   --tint: rgb(118 98 80 / 10%);
   --tint-pressed: rgb(118 98 80 / 18%);
 
-  --their: #2790a5;
-  --their-text: #156575;
-  --their-strong: #0e4b58;
-  --their-soft: #e9f4f7;
-  --their-glow: #9fd4df;
-  --yours: #ec6e55;
-  --yours-text: #a5341d;
-  --yours-soft: #feebe7;
-  --yours-200: #fcd2ca;
-  --yours-glow: #f7afa1;
+  /* Primitives: one ten-step scale per voice. Components use the role tokens below, never these. */
+  --teal-50: #f4f9fa; --teal-100: #e9f4f7; --teal-200: #cae7ec; --teal-300: #9fd4df; --teal-400: #59bbcf;
+  --teal-500: #2790a5; --teal-600: #1d798c; --teal-700: #156575; --teal-800: #0e4b58; --teal-900: #09323a;
+  --coral-50: #fef3f0; --coral-100: #feebe7; --coral-200: #fcd2ca; --coral-300: #f7afa1; --coral-400: #ec6e55;
+  --coral-500: #da4b2f; --coral-600: #a5341d; --coral-700: #842815; --coral-800: #621c0f; --coral-900: #3f1209;
+
+  --their: var(--teal-500);
+  --their-text: var(--teal-700);
+  --their-strong: var(--teal-800);
+  --their-soft: var(--teal-100);
+  --their-glow: var(--teal-300);
+  --yours: var(--coral-400);
+  --yours-text: var(--coral-600);
+  --yours-soft: var(--coral-100);
+  --yours-200: var(--coral-200);
+  --yours-glow: var(--coral-300);
+  --yours-deep: var(--coral-500);
 
   --primary: #c34228;
   --primary-pressed: #a93822;
@@ -160,7 +167,7 @@
 .page-intro { margin: -12px 0 16px; color: var(--ink-soft); font-size: 15px; line-height: 20px; }
 .voice-intro { margin-top: 8px; color: var(--ink-soft); font-size: 15px; line-height: 20px; text-align: center; }
 /* Doch's voice: a coral orb */
-.voice-orb { position: relative; width: 128px; height: 128px; margin: 20px auto 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--yours-glow), var(--yours) 55%, #da4b2f); box-shadow: 0 18px 40px rgb(218 75 47 / 28%), inset 0 2px 0 rgb(255 255 255 / 35%); }
+.voice-orb { position: relative; width: 128px; height: 128px; margin: 20px auto 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--yours-glow), var(--yours) 55%, var(--yours-deep)); box-shadow: 0 18px 40px color-mix(in srgb, var(--yours-deep) 28%, transparent), inset 0 2px 0 rgb(255 255 255 / 35%); }
 .voice-orb > span { position: absolute; width: 4px; height: 26px; border-radius: 4px; background: rgb(255 255 255 / 92%); animation: doch-bars 1.3s ease-in-out infinite; }
 .voice-orb > span:first-child { transform: translateX(-13px); animation-delay: -.3s; }
 .voice-orb > span:nth-child(2) { height: 43px; }
@@ -213,8 +220,8 @@
 
 /* Live call: two glows at the top, the one for whoever is speaking grows */
 .live-screen::before, .live-screen::after { content: ""; position: absolute; z-index: 0; left: 0; right: 0; top: 0; height: 420px; pointer-events: none; opacity: .55; transition: opacity 1.2s ease; }
-.live-screen::before { background: radial-gradient(75% 55% at 0% 0%, rgb(159 212 223 / 70%), rgb(159 212 223 / 0%) 72%); }
-.live-screen::after { background: radial-gradient(75% 55% at 100% 0%, rgb(247 175 161 / 62%), rgb(247 175 161 / 0%) 72%); }
+.live-screen::before { background: radial-gradient(75% 55% at 0% 0%, color-mix(in srgb, var(--their-glow) 70%, transparent), color-mix(in srgb, var(--their-glow) 0%, transparent) 72%); }
+.live-screen::after { background: radial-gradient(75% 55% at 100% 0%, color-mix(in srgb, var(--yours-glow) 62%, transparent), color-mix(in srgb, var(--yours-glow) 0%, transparent) 72%); }
 .live-screen.speaking-them::before, .live-screen.speaking-doch::after { opacity: 1; }
 .live-screen.speaking-them::after, .live-screen.speaking-doch::before { opacity: .3; }
 .live-screen > * { position: relative; z-index: 1; }
@@ -230,7 +237,7 @@
 .back-button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--yours-text); }
 .back-button:active { background: var(--tint); }
 .back-button .icon-chevron { width: 20px; height: 20px; color: inherit; transform: rotate(180deg); }
-.live-orb { position: relative; width: 50px; height: 50px; margin: 8px auto 26px; display: flex; align-items: center; justify-content: center; gap: 2px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--yours-glow), var(--yours) 55%, #da4b2f); box-shadow: 0 8px 20px rgb(218 75 47 / 24%); }
+.live-orb { position: relative; width: 50px; height: 50px; margin: 8px auto 26px; display: flex; align-items: center; justify-content: center; gap: 2px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--yours-glow), var(--yours) 55%, var(--yours-deep)); box-shadow: 0 8px 20px color-mix(in srgb, var(--yours-deep) 24%, transparent); }
 .live-orb > span { width: 2px; height: 12px; border-radius: 3px; background: rgb(255 255 255 / 92%); animation: doch-bars 1.2s ease-in-out infinite; }
 .live-orb > span:nth-child(2) { height: 22px; animation-delay: -.2s; }
 .live-orb > span:nth-child(3) { height: 17px; animation-delay: -.5s; }
@@ -283,7 +290,7 @@
 .voice-answer { min-height: 130px; padding-top: 15px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
 .voice-answer blockquote { margin-bottom: 10px; color: var(--ink-soft); font-size: 15px; line-height: 20px; text-align: center; }
 .answer-mic { width: 54px; height: 54px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--yours-soft); color: var(--yours-text); transition: transform .16s ease, box-shadow .16s ease; touch-action: none; user-select: none; -webkit-user-select: none; }
-.answer-mic.listening { transform: scale(1.1); background: var(--yours); color: #fff; box-shadow: 0 0 0 8px rgb(236 110 85 / 18%); }
+.answer-mic.listening { transform: scale(1.1); background: var(--yours); color: #fff; box-shadow: 0 0 0 8px color-mix(in srgb, var(--yours) 18%, transparent); }
 .answer-mic:disabled { opacity: .5; }
 .mic-shape { position: relative; width: 12px; height: 20px; border: 2px solid currentColor; border-radius: 8px; }
 .mic-shape::after { content: ""; position: absolute; left: -6px; top: 8px; width: 20px; height: 15px; border: 2px solid currentColor; border-top: 0; border-radius: 0 0 12px 12px; }
@@ -499,7 +506,7 @@
 
 /* Welcome (fix 8) */
 /* The two voices meet behind the welcome: coral behind the rings, teal behind the reply. Text sits low, near the button. */
-.welcome-screen { background: radial-gradient(50% 28% at 26% 36%, rgb(236 110 85 / 24%), rgb(236 110 85 / 0%) 72%), radial-gradient(50% 26% at 86% 36%, rgb(39 144 165 / 24%), rgb(39 144 165 / 0%) 72%), var(--canvas-wash); }
+.welcome-screen { background: radial-gradient(50% 28% at 26% 36%, color-mix(in srgb, var(--yours) 24%, transparent), color-mix(in srgb, var(--yours) 0%, transparent) 72%), radial-gradient(50% 26% at 86% 36%, color-mix(in srgb, var(--their) 24%, transparent), color-mix(in srgb, var(--their) 0%, transparent) 72%), var(--canvas-wash); }
 .welcome-step h1 { margin-top: 0; }
 
 /* Welcome illustration (option N): the call goes out in clay rings, the business replies in teal dashes.
