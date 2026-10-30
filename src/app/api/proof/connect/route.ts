@@ -8,7 +8,7 @@
 //
 // Answer fast (23 Oct 2026): the moment a person is heard, Twilio plays "Hallo, guten Tag."
 // (public/audio/hello-de.mp3, made with `npm run hello:make`) and then connects Doch DE,
-// whose First message goes on "Ich bin die Sprachassistentin von Herrn Ahmed und rufe bei … an…". Before this, the receptionist heard
+// whose First message goes on "Ich bin die digitale Sprachassistentin von Herrn Ahmed und rufe bei … an…". Before this, the receptionist heard
 // up to 3 s of silence after her greeting, said "Hallo?", and Doch's opening landed on top of it.
 
 import { after } from "next/server";
@@ -26,7 +26,7 @@ const xml = (body: string) =>
 const HANGUP = `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>`;
 
 // Played before Doch DE connects, so the person hears a reply straight away.
-// Must match the First message in ElevenLabs, which starts at "Ich bin die Sprachassistentin" (see src/lib/opening.ts).
+// Must match the First message in ElevenLabs, which starts at "Ich bin die digitale Sprachassistentin" (see src/lib/opening.ts).
 const helloClipUrl = () => `${publicBaseUrl()}/audio/hello-de.mp3`;
 
 // ElevenLabs returns TwiML like <Response><Connect>…</Connect></Response>. Put the hello in front.
@@ -149,7 +149,7 @@ export async function POST(request: Request) {
         business_check: businessCheck(),
         call_reason: reason,
         call_purpose: purpose,
-        // First message: "Ich bin die Sprachassistentin von {{user_name_dativ}}{{opening_tail}}" (after the hello clip)
+        // First message: "Ich bin die digitale Sprachassistentin von {{user_name_dativ}}{{opening_tail}}" (after the hello clip)
         opening_tail: openingTail(businessName),
       },
     });
