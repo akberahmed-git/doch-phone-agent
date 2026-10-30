@@ -1291,7 +1291,7 @@ export function AddContactSheet({ close, save }: { close: () => void; save: (con
             />
           ) : (
             germanName.trim() && (
-              <p className="full-note">
+              <p className="spoken-name">
                 Doch will say: <strong>{stripArticle(germanName)}</strong>{" "}
                 <button className="text-link" type="button" onClick={() => setEditGerman(true)}>
                   Change
