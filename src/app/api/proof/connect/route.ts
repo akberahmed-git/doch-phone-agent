@@ -153,7 +153,7 @@ export async function POST(request: Request) {
         // First message is just "{{opening_line}}" (after the hello clip): "Spreche ich mit X?", or the AI line
         // straight away if their greeting already named the business. ai_line is what Doch says after their "Ja".
         opening_line: openingLine(userName, businessName, named),
-        ai_line: aiLine(userName, businessName),
+        ai_line: aiLine(userName, businessName, !named),
       },
     });
     const registerMs = Date.now() - registerStart;

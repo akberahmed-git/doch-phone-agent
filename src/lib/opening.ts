@@ -8,7 +8,8 @@
 //      - greeting didn't name the business: "Spreche ich mit {{business_name}}?"  (one yes/no question)
 //        and after their "Ja": {{ai_line}}
 //      - greeting named the business: {{ai_line}} straight away
-//      ai_line = "Ich bin die digitale Sprachassistentin von {{user_name_dativ}} und rufe bei {{business_name}} an. Darf ich kurz eine Frage stellen?"
+//      ai_line, greeting named the business: "Ich bin die digitale Sprachassistentin von {{user_name_dativ}} und rufe bei {{business_name}} an. Darf ich kurz eine Frage stellen?"
+//      ai_line, after the check: "Ich bin die digitale Sprachassistentin von {{user_name_dativ}}. Darf ich kurz eine Frage stellen?" (the name was just said, not repeated)
 //
 // Why (Akber, 30 Oct): one fixed AI line for every business sounded like a script. A short question first
 // is personal and easy to say yes to. The AI disclosure (AI Act Art. 50) now comes one turn later.
@@ -62,17 +63,20 @@ export function openingTail(businessName: string): string {
   return ` und rufe bei ${businessName} an. ${EASY_QUESTION}`;
 }
 
-// The AI line, said right after their "Ja" (or straight away if the greeting named the business).
-export function aiLine(userName: string, businessName: string): string {
-  return `Ich bin ${ASSISTANT} von ${dative(userName)}${openingTail(businessName)}`;
+// The AI line. If the check already named the business, it is left out ("Ich bin die digitale
+// Sprachassistentin von Herrn Ahmed. Darf ich kurz eine Frage stellen?"), so the name isn't said twice.
+// If their greeting named the business, there was no check, so the line says it ("... und rufe bei X an.").
+export function aiLine(userName: string, businessName: string, afterCheck: boolean): string {
+  const base = `Ich bin ${ASSISTANT} von ${dative(userName)}`;
+  return afterCheck ? `${base}. ${EASY_QUESTION}` : `${base}${openingTail(businessName)}`;
 }
 
 // What ElevenLabs says first (the whole First message is the {{opening_line}} variable).
 export function openingLine(userName: string, businessName: string, named: boolean): string {
-  return named ? aiLine(userName, businessName) : `Spreche ich mit ${businessName}?`;
+  return named ? aiLine(userName, businessName, false) : `Spreche ich mit ${businessName}?`;
 }
 
 // The whole first exchange as the business hears it, for the plan screen.
 export function firstLine(userName: string, businessName: string): string {
-  return `Hallo, guten Tag. ${openingLine(userName, businessName, false)} (Ja.) ${aiLine(userName, businessName)}`;
+  return `Hallo, guten Tag. ${openingLine(userName, businessName, false)} (Ja.) ${aiLine(userName, businessName, true)}`;
 }
