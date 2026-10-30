@@ -8,7 +8,7 @@
 //
 // Answer fast (23 Oct 2026): the moment a person is heard, Twilio plays "Hallo, guten Tag."
 // (public/audio/hello-de.mp3, made with `npm run hello:make`) and then connects Doch DE,
-// whose First message goes on "Ich bin die digitale Sprachassistentin von Herrn Ahmed und rufe bei … an…". Before this, the receptionist heard
+// whose First message is {{opening_line}} ("Spreche ich mit …?", or the AI line if their greeting named the business). Before this, the receptionist heard
 // up to 3 s of silence after her greeting, said "Hallo?", and Doch's opening landed on top of it.
 
 import { after } from "next/server";
@@ -18,7 +18,7 @@ import { getCall, takeCallForConnect } from "@/lib/proof/calls";
 import { publishSafe } from "@/lib/proof/captions";
 import { callbackToken, publicBaseUrl } from "@/lib/proof/config";
 import { classifyPickup, PICKUP_ENDINGS, QUEUE_CAP_MS, type PickupKind } from "@/lib/proof/pickup";
-import { businessCheck, callPurpose, callReason, openingTail } from "@/lib/opening";
+import { aiLine, businessCheck, callPurpose, callReason, openingLine } from "@/lib/opening";
 
 const xml = (body: string) =>
   new Response(body, { headers: { "content-type": "text/xml" } });
@@ -26,7 +26,7 @@ const xml = (body: string) =>
 const HANGUP = `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>`;
 
 // Played before Doch DE connects, so the person hears a reply straight away.
-// Must match the First message in ElevenLabs, which starts at "Ich bin die digitale Sprachassistentin" (see src/lib/opening.ts).
+// Must match the First message in ElevenLabs, which is {{opening_line}} (see src/lib/opening.ts).
 const helloClipUrl = () => `${publicBaseUrl()}/audio/hello-de.mp3`;
 
 // ElevenLabs returns TwiML like <Response><Connect>…</Connect></Response>. Put the hello in front.
@@ -75,6 +75,7 @@ export async function POST(request: Request) {
   if (!call || call.connected_at) return xml(HANGUP); // stale or repeated request
 
   const businessName = call.variables.business_name ?? "";
+  const userName = call.variables.user_name ?? "";
   const kind: PickupKind = classifyPickup(heard, Number.isFinite(confidence) ? confidence : null, inQueue ? "queue" : "first");
   const elapsedMs = inQueue ? startedAt - queueStarted : 0;
   if (heard && greetingNamesBusiness(heard, businessName)) namedEarlier = true;
@@ -131,8 +132,8 @@ export async function POST(request: Request) {
   const statusWrite = publishSafe(taken.id, {
     type: "status",
     status: heard
-      ? `Greeting heard: "${heard}" (${named ? "greeting names the business" : "greeting doesn't name the business"}, Doch names it either way)`
-      : "No greeting heard, Doch starts and names the business",
+      ? `Greeting heard: "${heard}" (${named ? "greeting names the business, no check" : "greeting doesn't name the business, Doch asks first"})`
+      : "No greeting heard, Doch asks who it reached first",
     at: new Date().toISOString(),
   });
 
@@ -146,11 +147,13 @@ export async function POST(request: Request) {
         ...taken.variables,
         call_id: taken.id,
         greeting: heard || "(nichts)",
-        business_check: businessCheck(),
+        business_check: businessCheck(named),
         call_reason: reason,
         call_purpose: purpose,
-        // First message: "Ich bin die digitale Sprachassistentin von {{user_name_dativ}}{{opening_tail}}" (after the hello clip)
-        opening_tail: openingTail(businessName),
+        // First message is just "{{opening_line}}" (after the hello clip): "Spreche ich mit X?", or the AI line
+        // straight away if their greeting already named the business. ai_line is what Doch says after their "Ja".
+        opening_line: openingLine(userName, businessName, named),
+        ai_line: aiLine(userName, businessName),
       },
     });
     const registerMs = Date.now() - registerStart;

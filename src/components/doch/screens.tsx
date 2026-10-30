@@ -548,10 +548,10 @@ export function PlanSheet({
           <p className="section-label">WHAT DOCH WILL SAY FIRST</p>
           <div className="list-section opening-copy">
             <em>“{firstLine(userName, stripArticle(plan.germanName || plan.contactName) || "…")}”</em>
-            <p>Hello. I&apos;m {userName}&apos;s AI-powered voice assistant, calling {plan.contactName || "you"}. May I ask a quick question?</p>
+            <p>Hello. Am I speaking to {plan.contactName || "you"}? Yes. I&apos;m {userName}&apos;s digital voice assistant, calling {plan.contactName || "you"}. May I ask a quick question?</p>
             <small>
-              It ends on one easy question (“{EASY_QUESTION}”), waits for their yes, then asks yours. It always names who it is
-              calling. If they name a different business, it apologises and hangs up. If they don&apos;t want to talk to an AI, it says
+              It first checks who picked up (“Spreche ich mit …?”), then says it is a digital voice assistant and ends on one easy
+              question (“{EASY_QUESTION}”), waits for their yes, then asks yours. If the greeting already named the business, it skips the check. If they name a different business, it apologises and hangs up. If they don&apos;t want to talk to an AI, it says
               goodbye. If it hears a queue recording, it waits for a person. Speaks German. Switches to English only if they ask.
             </small>
           </div>

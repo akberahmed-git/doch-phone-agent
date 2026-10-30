@@ -4,15 +4,16 @@
 // What the business hears (30 Oct 2026, after 7 of 8 businesses hung up in the intro):
 //   1. "Hallo, guten Tag."  a recorded clip Twilio plays the moment a person is heard
 //      (public/audio/hello-de.mp3, `npm run hello:make`, played in /api/proof/connect)
-//   2. the ElevenLabs First message, fixed word for word (AI Act Art. 50 disclosure first):
-//      "Ich bin die digitale Sprachassistentin von {{user_name_dativ}}{{opening_tail}}"
-// and the server picks the tail. It always names the business, whether or not their greeting did:
-//      " und rufe bei {{business_name}} an. Darf ich kurz eine Frage stellen?"
+//   2. the ElevenLabs First message, which is only the variable {{opening_line}}:
+//      - greeting didn't name the business: "Spreche ich mit {{business_name}}?"  (one yes/no question)
+//        and after their "Ja": {{ai_line}}
+//      - greeting named the business: {{ai_line}} straight away
+//      ai_line = "Ich bin die digitale Sprachassistentin von {{user_name_dativ}} und rufe bei {{business_name}} an. Darf ich kurz eine Frage stellen?"
 //
-// Why: the recording question made the intro long and heavy, and people hung up before the real question.
-// Now the AI line, the business name and one easy question come in two short sentences, and the actual
-// question follows their yes. If the greeting names a different business, Doch apologises and hangs up
-// (rule in the Doch DE prompt). Doch no longer asks to record, so src/lib/no-recording.ts stays dormant.
+// Why (Akber, 30 Oct): one fixed AI line for every business sounded like a script. A short question first
+// is personal and easy to say yes to. The AI disclosure (AI Act Art. 50) now comes one turn later.
+// If they name a different business, Doch apologises and hangs up (rule in the Doch DE prompt).
+// Doch no longer asks to record, so src/lib/no-recording.ts stays dormant.
 
 import { dative } from "./intro";
 
@@ -49,17 +50,29 @@ export function callReason(goal: string): string {
   return { price: "mit einer kurzen Preisfrage", repair: "wegen einer Reparatur", appointment: "wegen eines Termins", other: "mit einer kurzen Frage" }[kindOf(goal)];
 }
 
-// The business check Doch DE sees in its prompt. The opening now always says the business name,
-// so there is no separate question. The prompt still hangs up politely if they name someone else.
-export function businessCheck(): string {
-  return "(nicht nötig)";
+// The business check. If their greeting didn't name the business, Doch opens with a short yes/no
+// question first ("Spreche ich mit X?") and only after the "Ja" says the AI line. If the greeting
+// already named the business, the check is skipped and Doch goes straight to the AI line.
+// Doch DE's prompt reads this variable: "offen" = ask first, "erledigt" = already confirmed.
+export function businessCheck(named: boolean): string {
+  return named ? "erledigt" : "offen";
 }
 
 export function openingTail(businessName: string): string {
   return ` und rufe bei ${businessName} an. ${EASY_QUESTION}`;
 }
 
-// The whole first line as the business hears it (clip plus First message), for the plan screen.
+// The AI line, said right after their "Ja" (or straight away if the greeting named the business).
+export function aiLine(userName: string, businessName: string): string {
+  return `Ich bin ${ASSISTANT} von ${dative(userName)}${openingTail(businessName)}`;
+}
+
+// What ElevenLabs says first (the whole First message is the {{opening_line}} variable).
+export function openingLine(userName: string, businessName: string, named: boolean): string {
+  return named ? aiLine(userName, businessName) : `Spreche ich mit ${businessName}?`;
+}
+
+// The whole first exchange as the business hears it, for the plan screen.
 export function firstLine(userName: string, businessName: string): string {
-  return `Hallo, guten Tag. Ich bin ${ASSISTANT} von ${dative(userName)}${openingTail(businessName)}`;
+  return `Hallo, guten Tag. ${openingLine(userName, businessName, false)} (Ja.) ${aiLine(userName, businessName)}`;
 }
