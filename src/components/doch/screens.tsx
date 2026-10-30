@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChoiceField, PhoneField, RadioField, SelectField, TextField, useValidation } from "./fields";
 import { dative, introName, joinName, salutationOptions, splitFullName, surnameHint, type Salutation } from "@/lib/intro";
 import { Transcript } from "./LiveCall";
-import { ASSISTANT, CONSENT_QUESTION, callPurpose, firstLine } from "@/lib/opening";
+import { ASSISTANT, EASY_QUESTION, firstLine } from "@/lib/opening";
 import { stripArticle } from "@/lib/germanName";
 import { VerifyStep, useVerification } from "./VerifyStep";
 import { emailError, formatAddress, formatPhone, hasErrors, parsePhone, phoneError, planErrors, postcodeError, proxyLabelFor, proxyOptions, requiredError } from "./validation";
@@ -103,7 +103,7 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
             <h1>Doch calls businesses in German for you</h1>
             <ul className="welcome-points">
               <li>Tell Doch what you need, in English.</li>
-              <li>Doch calls from your own number. It says it&apos;s an AI and asks if the call can be recorded.</li>
+              <li>Doch calls from your own number. It says it&apos;s an AI assistant and who it&apos;s calling, then asks if it can ask a quick question.</li>
               <li>You get a report of what was agreed. They may call you back on your number.</li>
             </ul>
             {/* Data line (how long transcripts are kept) goes here once the retention rule is decided. */}
@@ -242,7 +242,7 @@ export function IntroChoice({
         {value ? (
           <>
             <em lang="de">&bdquo;Ich bin {ASSISTANT} von {dative(who)}.&ldquo;</em>
-            <span>I&apos;m {who}&apos;s AI assistant.</span>
+            <span>I&apos;m {who}&apos;s AI-powered voice assistant.</span>
           </>
         ) : (
           <span>Pick one to see how Doch introduces you.</span>
@@ -547,13 +547,12 @@ export function PlanSheet({
           </div>
           <p className="section-label">WHAT DOCH WILL SAY FIRST</p>
           <div className="list-section opening-copy">
-            <em>“{firstLine(userName, false, stripArticle(plan.germanName || plan.contactName) || "…", callPurpose(plan.goal))}”</em>
-            <p>Hello. I&apos;m {userName}&apos;s AI assistant and have a short question. Have I reached {plan.contactName || "the right place"}?</p>
+            <em>“{firstLine(userName, stripArticle(plan.germanName || plan.contactName) || "…")}”</em>
+            <p>Hello. I&apos;m {userName}&apos;s AI-powered voice assistant, calling {plan.contactName || "you"}. May I ask a quick question?</p>
             <small>
-              Then it asks: “{CONSENT_QUESTION}” (May I record the call for this?) and asks your question. If their greeting already names
-              them, it skips the check. If they don&apos;t want to be recorded, Doch carries on and keeps no transcript. If they don&apos;t
-              want to talk to an AI, it says goodbye. If it hears a queue recording, it waits for a person. Speaks German. Switches to
-              English only if they ask.
+              It ends on one easy question (“{EASY_QUESTION}”), waits for their yes, then asks yours. It always names who it is
+              calling. If they name a different business, it apologises and hangs up. If they don&apos;t want to talk to an AI, it says
+              goodbye. If it hears a queue recording, it waits for a person. Speaks German. Switches to English only if they ask.
             </small>
           </div>
           <p className="section-label">WHAT DOCH WILL SHARE</p>

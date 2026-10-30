@@ -8,7 +8,7 @@
 //
 // Answer fast (23 Oct 2026): the moment a person is heard, Twilio plays "Hallo, guten Tag."
 // (public/audio/hello-de.mp3, made with `npm run hello:make`) and then connects Doch DE,
-// whose First message goes on "Ich bin die KI-Assistentin von Herrn Ahmed und habe…". Before this, the receptionist heard
+// whose First message goes on "Ich bin die KI-gestützte Sprachassistentin von Herrn Ahmed und rufe bei … an…". Before this, the receptionist heard
 // up to 3 s of silence after her greeting, said "Hallo?", and Doch's opening landed on top of it.
 
 import { after } from "next/server";
@@ -26,7 +26,7 @@ const xml = (body: string) =>
 const HANGUP = `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>`;
 
 // Played before Doch DE connects, so the person hears a reply straight away.
-// Must match the First message in ElevenLabs, which starts at "Ich bin die KI-Assistentin" (see src/lib/opening.ts).
+// Must match the First message in ElevenLabs, which starts at "Ich bin die KI-gestützte Sprachassistentin" (see src/lib/opening.ts).
 const helloClipUrl = () => `${publicBaseUrl()}/audio/hello-de.mp3`;
 
 // ElevenLabs returns TwiML like <Response><Connect>…</Connect></Response>. Put the hello in front.
@@ -131,8 +131,8 @@ export async function POST(request: Request) {
   const statusWrite = publishSafe(taken.id, {
     type: "status",
     status: heard
-      ? `Greeting heard: "${heard}" (${named ? "names the business, no check" : "Doch will check the business"})`
-      : "No greeting heard, Doch starts and checks the business",
+      ? `Greeting heard: "${heard}" (${named ? "greeting names the business" : "greeting doesn't name the business"}, Doch names it either way)`
+      : "No greeting heard, Doch starts and names the business",
     at: new Date().toISOString(),
   });
 
@@ -146,11 +146,11 @@ export async function POST(request: Request) {
         ...taken.variables,
         call_id: taken.id,
         greeting: heard || "(nichts)",
-        business_check: businessCheck(named, businessName),
+        business_check: businessCheck(),
         call_reason: reason,
         call_purpose: purpose,
-        // First message: "Ich bin die KI-Assistentin von {{user_name_dativ}}{{opening_tail}}" (after the hello clip)
-        opening_tail: openingTail(named, businessName, purpose),
+        // First message: "Ich bin die KI-gestützte Sprachassistentin von {{user_name_dativ}}{{opening_tail}}" (after the hello clip)
+        opening_tail: openingTail(businessName),
       },
     });
     const registerMs = Date.now() - registerStart;
