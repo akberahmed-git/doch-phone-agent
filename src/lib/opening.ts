@@ -5,7 +5,7 @@
 //   1. "Hallo, guten Tag."  a recorded clip Twilio plays the moment a person is heard
 //      (public/audio/hello-de.mp3, `npm run hello:make`, played in /api/proof/connect)
 //   2. the ElevenLabs First message, fixed word for word (AI Act Art. 50 disclosure first):
-//      "Ich bin die KI-gestützte Sprachassistentin von {{user_name_dativ}}{{opening_tail}}"
+//      "Ich bin die Sprachassistentin von {{user_name_dativ}}{{opening_tail}}"
 // and the server picks the tail. It always names the business, whether or not their greeting did:
 //      " und rufe bei {{business_name}} an. Darf ich kurz eine Frage stellen?"
 //
@@ -17,7 +17,7 @@
 import { dative } from "./intro";
 
 // Johanna is a female voice, so "Assistentin". Must match the First message in ElevenLabs.
-export const ASSISTANT = "die KI-gestützte Sprachassistentin";
+export const ASSISTANT = "die Sprachassistentin";
 
 // The one easy question that ends the opening. Must match the Doch DE prompt.
 export const EASY_QUESTION = "Darf ich kurz eine Frage stellen?";
