@@ -5,7 +5,7 @@
 // The plan sheet and the call report use real data.
 
 import { useEffect, useRef, useState } from "react";
-import { ChoiceField, PhoneField, RadioField, SelectField, TextField, useValidation } from "./fields";
+import { ChoiceField, PhoneField, RadioField, TextField, useValidation } from "./fields";
 import { dative, introName, joinName, salutationOptions, splitFullName, surnameHint, type Salutation } from "@/lib/intro";
 import { Transcript } from "./LiveCall";
 import { ASSISTANT, EASY_QUESTION, firstLine } from "@/lib/opening";
@@ -1240,10 +1240,10 @@ export function ContactDetailSheet({ contact, close, call }: { contact: ContactI
 export function AddContactSheet({ close, save }: { close: () => void; save: (contact: ContactInfo) => void }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("+49");
-  const [group, setGroup] = useState("Home");
-  const [connection, setConnection] = useState("");
   const [germanName, setGermanName] = useState("");
   const [germanTouched, setGermanTouched] = useState(false);
+  // The German name follows the Name field. It only opens up for editing if the spoken form differs.
+  const [editGerman, setEditGerman] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const errors = {
     name: requiredError(name, "Add a name for this contact."),
@@ -1267,25 +1267,42 @@ export function AddContactSheet({ close, save }: { close: () => void; save: (con
             onBlur={v.blur("name")}
             autoFocus
           />
-          <PhoneField label="Phone" value={phone} onChange={setPhone} error={v.show("phone") ? errors.phone : null} onBlur={v.blur("phone")} />
-          <SelectField label="Group" value={group} onChange={setGroup} options={["Home", "Health", "Other"]} />
-          <TextField label="Your connection (optional)" value={connection} onChange={setConnection} placeholder="Tenant at …, Patient, Customer" hint="Leave empty if it's the first contact." />
-          <TextField
-            label="How Doch says it (German)"
-            value={germanName}
-            onChange={(value) => {
-              setGermanTouched(true);
-              setGermanName(value);
-            }}
-            placeholder="Praxis Dr. Atmaca"
-            hint="Just the name, with no der, die or das. Doch says it word for word."
-            error={v.show("german") ? errors.german : null}
-            onBlur={v.blur("german")}
+          <PhoneField
+            label="Phone"
+            value={phone}
+            onChange={setPhone}
+            error={v.show("phone") ? errors.phone : null}
+            onBlur={v.blur("phone")}
+            placeholder="30 12345678"
+            hint="German numbers only."
           />
+          {editGerman || (name.trim() && v.show("german") && errors.german) ? (
+            <TextField
+              label="How Doch says it (German)"
+              value={germanName}
+              onChange={(value) => {
+                setGermanTouched(true);
+                setGermanName(value);
+              }}
+              placeholder="Praxis Dr. Atmaca"
+              hint="Just the name, with no der, die or das. Doch says it word for word."
+              error={v.show("german") ? errors.german : null}
+              onBlur={v.blur("german")}
+            />
+          ) : (
+            germanName.trim() && (
+              <p className="full-note">
+                Doch will say: <strong>{stripArticle(germanName)}</strong>{" "}
+                <button className="text-link" type="button" onClick={() => setEditGerman(true)}>
+                  Change
+                </button>
+              </p>
+            )
+          )}
         </div>
         <PrimaryButton
           onClick={() =>
-            v.submit(container.current, () => save({ name: name.trim(), phone, group, connection: connection.trim(), german: stripArticle(germanName) }))
+            v.submit(container.current, () => save({ name: name.trim(), phone, group: "Other", connection: "", german: stripArticle(germanName) }))
           }
         >
           Save contact

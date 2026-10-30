@@ -135,6 +135,7 @@ export function PhoneField({
   onBlur,
   hint,
   autoFocus,
+  placeholder,
 }: {
   label: ReactNode;
   value: string;
@@ -143,6 +144,7 @@ export function PhoneField({
   onBlur?: () => void;
   hint?: ReactNode;
   autoFocus?: boolean;
+  placeholder?: string;
 }) {
   const id = useId();
   const { country, digits } = parsePhone(value);
@@ -197,7 +199,7 @@ export function PhoneField({
           onBlur={onBlur}
           inputMode="tel"
           autoComplete="tel-national"
-          placeholder={country.iso === "DE" ? "176 12345678" : "Number"}
+          placeholder={placeholder ?? (country.iso === "DE" ? "176 12345678" : "Number")}
           autoFocus={autoFocus}
           aria-invalid={error ? true : undefined}
           aria-describedby={error || shownHint ? `${id}-msg` : undefined}
