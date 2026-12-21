@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Doch low-fi prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;color:#1a1a1a}
+a{color:#1a1a1a}a:hover{color:#444}
+button{font-family:inherit;color:inherit}
+.wrap{width:1240px;height:980px;box-sizing:border-box;background:#ECECE9;padding:56px 40px;display:flex;gap:40px;align-items:flex-start}
+.side{width:230px;flex:none;display:flex;flex-direction:column;gap:12px}
+.right{width:400px;flex:none;display:flex;flex-direction:column;gap:20px}
+.panel{background:#fff;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.ptitle{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#555;margin:0}
+.pnote{font-size:12px;color:#5e5e5e;margin:0;line-height:1.4}
+.ctl{display:flex;flex-direction:column;gap:6px}
+.ctlBtn{font-size:14px;text-align:left;padding:8px 12px;border-radius:8px;border:1px solid #cfcfcb;background:#fff;cursor:pointer;min-height:36px}
+.ctlBtn.on{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.ctlRow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+.phone{width:414px;height:868px;box-sizing:border-box;padding:12px;border-radius:58px;background:#1a1a1a;flex:none}
+.screen{position:relative;width:390px;height:844px;border-radius:46px;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.hdr{display:flex;justify-content:space-between;align-items:center;padding:50px 12px 0 20px;flex:none}
+.wm{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.iconBtn{width:44px;height:44px;border-radius:22px;border:none;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.body{flex:1;overflow-y:auto;padding:4px 20px 20px}
+.title{font-size:28px;font-weight:700;margin:4px 0 0;letter-spacing:-.01em}
+.mode{font-size:11px;color:#636363;margin:2px 0 14px}
+.sec{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#555;margin:22px 0 8px}
+.grey{font-size:13px;color:#5e5e5e;line-height:1.45;margin:8px 0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.chip{font-size:14px;white-space:nowrap;padding:0 14px;min-height:44px;border-radius:22px;border:1px solid #c4c4c4;background:#fff;cursor:pointer;flex:none}
+.chip.on{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.chip.dash{border-style:dashed}
+.micWrap{display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 4px}
+.mic{width:88px;height:88px;border-radius:44px;border:2px solid #1a1a1a;background:#f2f2f2;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.mic.on{background:#1a1a1a;color:#fff}
+.micLbl{font-size:15px;font-weight:600}
+.tbox{background:#f0f0f0;border-radius:12px;padding:14px;font-size:15px;line-height:1.45;color:#404040;margin-top:8px}
+.card{border:1px solid #d4d4d4;border-radius:14px;overflow:hidden}
+.row{padding:12px 14px;border-top:1px solid #e3e3e3;font-size:15px;line-height:1.4}
+.row.first{border-top:none}
+.lbl{font-weight:700}
+.tog{display:flex;justify-content:space-between;align-items:center;padding:4px 0}
+.sw{width:51px;height:31px;border-radius:16px;border:none;background:#c4c4c4;position:relative;cursor:pointer;flex:none;padding:0}
+.sw.on{background:#1a1a1a}
+.knob{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on .knob{left:22px}
+.primary{font-size:17px;font-weight:600;width:100%;min-height:52px;border-radius:14px;border:none;background:#1a1a1a;color:#fff;cursor:pointer}
+.secondary{font-size:16px;font-weight:600;width:100%;min-height:50px;border-radius:14px;border:1.5px solid #1a1a1a;background:#fff;cursor:pointer}
+.textBtn{font-size:15px;background:none;border:none;text-decoration:underline;text-underline-offset:3px;min-height:44px;cursor:pointer;padding:0 8px}
+.center{display:flex;justify-content:center}
+.stack{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.footer{font-size:12px;color:#636363;text-align:center;margin:18px 0 0}
+.nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #e0e0e0;padding:4px 8px 24px;background:#fff;flex:none}
+.navBtn{font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;justify-content:center;border:none;background:none;color:#6b6b6b;cursor:pointer}
+.navBtn.on{color:#1a1a1a;font-weight:700}
+.pill{display:inline-flex;align-items:center;gap:7px;background:#2457C5;color:#fff;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px}
+.pdot{width:7px;height:7px;border-radius:50%;background:#fff}
+.callLine{font-size:15px;color:#404040;margin:8px 0 0;font-variant-numeric:tabular-nums}
+.ms{display:flex;align-items:center;gap:10px;padding:12px 0;border:none;border-top:1px solid #e6e6e6;font-size:15px;width:100%;text-align:left;background:none;line-height:1.35}
+.ms.hl{background:#e9e9e9;border-radius:10px;padding:12px 10px;font-weight:700;cursor:pointer;border-top-color:transparent;margin-top:2px}
+.ts{margin-left:auto;font-size:13px;color:#5e5e5e;font-variant-numeric:tabular-nums;flex:none;padding-left:8px}
+.ph{height:18px;border-radius:6px;background:#efefef;margin:14px 0}
+.bar{border-top:1px solid #e0e0e0;padding:12px 20px 28px;display:flex;align-items:center;gap:8px;background:#fff;flex:none}
+.dim{position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:5}
+.sheet{width:100%;background:#fff;border-radius:22px 22px 0 0;padding:10px 20px 28px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;max-height:92%;overflow-y:auto}
+.grab{width:40px;height:5px;border-radius:3px;background:#d0d0d0;align-self:center;margin-bottom:6px}
+.sheetTitle{font-size:22px;font-weight:700;margin:0}
+.prog{height:4px;background:#e4e4e4;border-radius:2px;overflow:hidden}
+.progFill{height:4px;background:#1a1a1a;transition:width 1s linear}
+.reply{font-size:15px;text-align:left;width:100%;min-height:48px;padding:12px 14px;border:1px solid #c4c4c4;border-radius:12px;background:#fff;cursor:pointer;line-height:1.35}
+.input{font-family:inherit;font-size:16px;width:100%;box-sizing:border-box;min-height:46px;padding:10px 12px;border:1px solid #b5b5b5;border-radius:10px;color:#1a1a1a}
+.field{display:flex;flex-direction:column;gap:6px}
+.fl{font-size:13px;font-weight:600;color:#404040}
+.inline{display:flex;gap:8px}
+.small{font-size:15px;font-weight:600;min-height:46px;padding:0 18px;border-radius:10px;border:none;background:#1a1a1a;color:#fff;cursor:pointer;flex:none}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border-top:1px solid #e3e3e3;font-size:15px}
+.kv.first{border-top:none}
+.kvL{color:#5e5e5e;flex:none}
+.kvV{text-align:right}
+.notShared{padding:12px 14px;border-top:1px dashed #b5b5b5;font-size:14px;color:#404040;background:#f6f6f6}
+.seg{display:inline-flex;border:1px solid #c4c4c4;border-radius:10px;overflow:hidden;margin-bottom:10px}
+.segBtn{font-size:14px;min-height:36px;padding:0 14px;border:none;background:#fff;cursor:pointer}
+.segBtn.on{background:#1a1a1a;color:#fff}
+.chat{display:flex;flex-direction:column;gap:10px}
+.bwrap{display:flex;flex-direction:column;max-width:80%}
+.bwrap.you{align-self:flex-end;align-items:flex-end}
+.who{font-size:11px;color:#636363;margin:0 0 3px 2px}
+.bubble{padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.4}
+.b-doch{background:#e9e9e9}
+.b-them{border:1.5px solid #8a8a8a;background:#fff}
+.b-you{background:#1a1a1a;color:#fff}
+.group{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#5e5e5e;margin:20px 0 6px}
+.crow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:none;border-top:1px solid #e6e6e6;background:none;padding:12px 0;cursor:pointer;min-height:56px}
+.cname{font-size:16px;font-weight:700}
+.csub{font-size:13px;color:#5e5e5e;margin-top:2px}
+.clast{margin-left:auto;font-size:13px;color:#5e5e5e;flex:none}
+.actions{display:flex;gap:8px;padding:0 0 12px}
+.act{font-size:14px;font-weight:600;min-height:40px;padding:0 16px;border-radius:10px;border:1px solid #1a1a1a;background:#fff;cursor:pointer}
+.act.dark{background:#1a1a1a;color:#fff}
+.topRow{display:flex;justify-content:space-between;align-items:flex-start}
+.addBtn{font-size:15px;font-weight:600;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #1a1a1a;background:#fff;cursor:pointer;margin-top:8px}
+.prow{padding:12px 14px;border-top:1px solid #e3e3e3}
+.prow.first{border-top:none}
+.pL{font-size:13px;color:#5e5e5e}
+.pV{font-size:16px;margin-top:2px}
+.pU{font-size:12px;color:#636363;margin-top:2px}
+.callRow{display:block;width:100%;text-align:left;border:none;border-top:1px solid #e6e6e6;background:none;padding:14px 0;cursor:pointer}
+.empty{border:1px dashed #b5b5b5;border-radius:14px;padding:28px 18px;text-align:center;font-size:15px;color:#404040;line-height:1.45;margin-top:8px}
+.frame{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:40px 32px;text-align:center}
+.frameText{font-size:20px;font-weight:600;line-height:1.4;margin:0}
+.wmOpt{display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:14px 16px;border-radius:12px;border:1.5px solid #d4d4d4;background:#fff;cursor:pointer;text-align:left;width:100%}
+.wmOpt.on{border-color:#1a1a1a;box-shadow:0 0 0 1px #1a1a1a}
+.wmBig{font-size:34px;font-weight:800;letter-spacing:-.02em}
+.wmTag{font-size:14px;color:#5e5e5e}
+.specRow{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+</helmet>
+<div class="wrap">
+
+<div class="side">
+<div class="panel">
+<p class="ptitle">Run the interview</p>
+<p class="pnote">Jump to any screen. The ask-you card only opens when you tap the highlighted milestone.</p>
+<div class="ctl">
+<sc-for list="{{ jumps }}" as="j" hint-placeholder-count="10">
+<button class="ctlBtn {{ j.cls }}" onClick="{{ j.go }}">{{ j.label }}</button>
+</sc-for>
+</div>
+</div>
+<div class="panel">
+<div class="ctlRow">
+<span>Calls empty state</span>
+<button class="sw {{ emptyCls }}" aria-pressed="{{ emptyOn }}" aria-label="Show the Calls empty state" onClick="{{ toggleEmpty }}"><span class="knob"></span></button>
+</div>
+<button class="ctlBtn" onClick="{{ reset }}">Reset prototype</button>
+</div>
+</div>
+
+<div class="phone">
+<div class="screen">
+
+<sc-if value="{{ showHeader }}" hint-placeholder-val="{{ true }}">
+<div class="hdr">
+<span class="wm">{{ wordmark }}</span>
+<button class="iconBtn" aria-label="Profile" onClick="{{ navProfile }}">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>
+</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isCalls }}" hint-placeholder-val="{{ true }}">
+<div class="body">
+<h1 class="title">Calls</h1>
+<p class="mode">▭ on screen</p>
+<sc-if value="{{ hasCalls }}" hint-placeholder-val="{{ true }}">
+<div>
+<sc-for list="{{ calls }}" as="c" hint-placeholder-count="2">
+<button class="callRow" onClick="{{ c.open }}">
+<div class="cname">{{ c.name }}</div>
+<div class="csub">{{ c.meta }}</div>
+</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ noCalls }}" hint-placeholder-val="{{ false }}">
+<div class="empty">No calls yet. Tap New call and tell Doch what you need.</div>
+</sc-if>
+<div class="stack">
+<button class="primary" onClick="{{ navBrief }}">New call</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isBrief }}" hint-placeholder-val="{{ false }}">
+<div class="body">
+<h1 class="title">New call</h1>
+<p class="mode">◉ spoken · ▭ on screen</p>
+<p class="sec">Who to call</p>
+<div class="chips">
+<sc-for list="{{ chips }}" as="c" hint-placeholder-count="3">
+<button class="chip {{ c.cls }}" aria-pressed="{{ c.on }}" onClick="{{ c.pick }}">{{ c.name }}</button>
+</sc-for>
+<button class="chip dash" onClick="{{ openAddBrief }}">New number</button>
+</div>
+<p class="grey">Don't know who to call? Find them on Doctolib or Maps, then give Doch the number.</p>
+<p class="sec">What it's about</p>
+<div class="micWrap">
+<button class="mic {{ micCls }}" aria-label="Tell Doch" onClick="{{ toggleMic }}">
+<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+</button>
+<span class="micLbl">Tell Doch</span>
+</div>
+<p class="grey" style="text-align: center">Doch speaks and listens here. Numbers and addresses are confirmed on screen, never said out loud.</p>
+<div class="tbox">The heating in the bedroom has been off since Sunday. I'm free weekday mornings for a technician.</div>
+<p class="grey">Doch will ask you two or three questions, then show you the plan.</p>
+<p class="sec">The plan</p>
+<div class="card">
+<div class="row first"><span class="lbl">Calling:</span> {{ sel.name }}, {{ sel.phone }}</div>
+<div class="row"><span class="lbl">Reason:</span> heating in the bedroom off since Sunday, needs a technician</div>
+<div class="row"><span class="lbl">Can agree to:</span> any weekday, 8:00 to 12:00, next two weeks. Nothing else without asking you.</div>
+<div class="row">
+<div><span class="lbl">Will share:</span> your</div>
+<sc-for list="{{ shares }}" as="s" hint-placeholder-count="4">
+<div class="tog"><span>{{ s.label }}</span><button class="sw {{ s.cls }}" aria-pressed="{{ s.on }}" aria-label="Share {{ s.label }}" onClick="{{ s.flip }}"><span class="knob"></span></button></div>
+</sc-for>
+<div style="color: #5e5e5e; margin-top: 4px">Not: date of birth, tenant number.</div>
+</div>
+</div>
+<p class="grey">Anything it wasn't told, it will pause and ask you.</p>
+<div class="stack">
+<button class="primary" onClick="{{ startCall }}">Make the call</button>
+<div class="center"><button class="textBtn">Change something</button></div>
+</div>
+<p class="footer">Doch says it's an AI at the start of every call.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{ isLive }}" hint-placeholder-val="{{ false }}">
+<div class="body">
+<div style="margin-top: 8px"><span class="pill"><span class="pdot"></span>{{ pill }}</span></div>
+<p class="callLine">{{ sel.name }} · {{ elapsedStr }}</p>
+<p class="mode" style="margin-top: 4px">◉ Doch, ▭ you</p>
+<p class="sec">What's happening</p>
+<div>
+<sc-for list="{{ milestones }}" as="m" hint-placeholder-count="3">
+<div>
+<sc-if value="{{ m.hl }}" hint-placeholder-val="{{ false }}">
+<button class="ms hl" onClick="{{ openAsk }}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6M12 16.5v.5"></path></svg>
+<span>{{ m.text }}</span><span class="ts">{{ m.time }}</span>
+</button>
+</sc-if>
+<sc-if value="{{ m.plain }}" hint-placeholder-val="{{ true }}">
+<div class="ms">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+<span>{{ m.text }}</span><span class="ts">{{ m.time }}</span>
+</div>
+</sc-if>
+</div>
+</sc-for>
+<sc-for list="{{ placeholders }}" as="p" hint-placeholder-count="2">
+<div class="ph" aria-hidden="true"></div>
+</sc-for>
+</div>
+<p class="grey">You don't hear the call. Doch is speaking German to them. This page shows what matters.</p>
+</div>
+<div class="bar">
+<button class="secondary" style="flex: 1" onClick="{{ takeOver }}">Take over the call</button>
+<button class="textBtn" onClick="{{ goReport }}">End call</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isReport }}" hint-placeholder-val="{{ false }}">
+<div class="body">
+<div style="margin-top: 8px"><span class="pill"><span class="pdot"></span>Done</span></div>
+<p class="callLine">Hausverwaltung Müller · 3:10 · today 10:24</p>
+<p class="mode" style="margin-top: 4px">▭ on screen</p>
+<p class="sec">What was agreed</p>
+<div class="card">
+<div class="row first"><span class="lbl">Technician:</span> Thursday 8 October, 8:00</div>
+<div class="row"><span class="lbl">Ticket number:</span> 4471</div>
+<div class="row"><span class="lbl">Confirmation:</span> by email to akber@…</div>
+</div>
+<p class="grey">Took Thursday 8:00 because you said weekday mornings.</p>
+<p class="sec">What Doch shared about you</p>
+<div class="card">
+<div class="kv first"><span class="kvL">Name</span><span class="kvV">Akber Ahmed</span></div>
+<div class="kv"><span class="kvL">Address</span><span class="kvV">Beispielstraße 12, 13347 Berlin</span></div>
+<div class="kv"><span class="kvL">Mobile</span><span class="kvV">+49 176 …</span></div>
+<div class="kv"><span class="kvL">Email</span><span class="kvV">akber@…</span></div>
+<div class="notShared">Asked for, not shared: tenant number (you said you don't have it)</div>
+</div>
+<p class="sec">Heads up</p>
+<p class="grey" style="font-size: 15px; color: #404040">They have your mobile number. If they call back, it'll be in German. Doch asked for everything in writing so that's unlikely.</p>
+<p class="sec">Transcript</p>
+<div class="seg" role="group" aria-label="Transcript language">
+<button class="segBtn {{ enCls }}" aria-pressed="{{ isEn }}" onClick="{{ setEn }}">English</button>
+<button class="segBtn {{ deCls }}" aria-pressed="{{ isDe }}" onClick="{{ setDe }}">Deutsch</button>
+</div>
+<div class="chat">
+<sc-for list="{{ bubbles }}" as="b" hint-placeholder-count="4">
+<div class="bwrap {{ b.side }}">
+<span class="who">{{ b.who }}</span>
+<div class="bubble {{ b.cls }}">{{ b.text }}</div>
+</div>
+</sc-for>
+</div>
+<div class="stack">
+<button class="primary" onClick="{{ navBrief }}">Call them again</button>
+<sc-if value="{{ showSave }}" hint-placeholder-val="{{ false }}">
+<button class="secondary" onClick="{{ saveNew }}">Save to contacts</button>
+</sc-if>
+<sc-if value="{{ showSaved }}" hint-placeholder-val="{{ true }}">
+<p class="grey" style="text-align: center">Saved in Contacts · last call today</p>
+</sc-if>
+</div>
+<p class="footer">Doch says it's an AI at the start of every call.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{ isContacts }}" hint-placeholder-val="{{ false }}">
+<div class="body">
+<div class="topRow">
+<div>
+<h1 class="title">Contacts</h1>
+<p class="mode">▭ on screen</p>
+</div>
+<button class="addBtn" onClick="{{ openAddContacts }}">Add contact</button>
+</div>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+<div>
+<p class="group">{{ g.label }}</p>
+<sc-if value="{{ g.empty }}" hint-placeholder-val="{{ false }}">
+<p class="grey" style="margin-top: 0">Nothing here yet</p>
+</sc-if>
+<sc-for list="{{ g.items }}" as="c" hint-placeholder-count="1">
+<div>
+<button class="crow" aria-expanded="{{ c.expanded }}" onClick="{{ c.toggle }}">
+<div><div class="cname">{{ c.name }}</div><div class="csub">{{ c.phone }} · {{ c.type }}</div></div>
+<span class="clast">{{ c.last }}</span>
+</button>
+<sc-if value="{{ c.expanded }}" hint-placeholder-val="{{ false }}">
+<div class="actions">
+<button class="act dark" onClick="{{ c.call }}">Call</button>
+<button class="act">Edit</button>
+<button class="act" onClick="{{ c.del }}">Delete</button>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-for>
+<p class="grey" style="margin-top: 20px">Doch only calls numbers saved here or typed by you. It never looks numbers up.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{ isProfile }}" hint-placeholder-val="{{ false }}">
+<div class="body">
+<h1 class="title">About you</h1>
+<p class="mode">▭ on screen</p>
+<div class="card">
+<sc-for list="{{ profile }}" as="p" hint-placeholder-count="6">
+<div class="prow {{ p.cls }}">
+<div class="pL">{{ p.label }}</div>
+<div class="pV">{{ p.value }}</div>
+<div class="pU">{{ p.use }}</div>
+</div>
+</sc-for>
+</div>
+<p class="grey">Doch fills these in after a briefing when you say 'save this for next time'. It only shares what the plan shows.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{ isTakeover }}" hint-placeholder-val="{{ false }}">
+<div class="frame">
+<p class="frameText">Your phone rings. You're on the call now.</p>
+<button class="primary" onClick="{{ goReport }}">Back to Doch</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isNoanswer }}" hint-placeholder-val="{{ false }}">
+<div class="frame">
+<p class="frameText">Doch offered to call back and ended the call.</p>
+<button class="primary" onClick="{{ goReport }}">See the report</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ showNav }}" hint-placeholder-val="{{ true }}">
+<nav class="nav" aria-label="Main">
+<sc-for list="{{ navItems }}" as="n" hint-placeholder-count="4">
+<button class="navBtn {{ n.cls }}" aria-current="{{ n.current }}" onClick="{{ n.go }}">
+<sc-if value="{{ n.isCalls }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg></sc-if>
+<sc-if value="{{ n.isNew }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg></sc-if>
+<sc-if value="{{ n.isContacts }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><circle cx="12" cy="10" r="3"></circle><path d="M7.5 17c1-2 2.6-3 4.5-3s3.5 1 4.5 3"></path></svg></sc-if>
+<sc-if value="{{ n.isProfile }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></sc-if>
+<span>{{ n.label }}</span>
+</button>
+</sc-for>
+</nav>
+</sc-if>
+
+<sc-if value="{{ ask }}" hint-placeholder-val="{{ false }}">
+<div class="dim">
+<div class="sheet" role="dialog" aria-label="Doch needs an answer">
+<div class="grab" aria-hidden="true"></div>
+<h2 class="sheetTitle">Doch needs an answer</h2>
+<p class="mode" style="margin: 0">▭ on screen</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.45">They need your tenant number (Mieternummer). It's usually on your rental contract or the last Nebenkostenabrechnung.</p>
+<p class="grey" style="margin: 4px 0 0; font-variant-numeric: tabular-nums">The receptionist is waiting · {{ countdownStr }}</p>
+<div class="prog"><div class="progFill" style="width: {{ askPct }}"></div></div>
+<button class="reply" onClick="{{ openType }}">I'll type it</button>
+<sc-if value="{{ typeOpen }}" hint-placeholder-val="{{ false }}">
+<div class="inline">
+<label for="tenantNo" style="position: absolute; left: -9999px">Tenant number</label>
+<input id="tenantNo" class="input" inputmode="numeric" placeholder="Tenant number" value="{{ typed }}" onChange="{{ onTyped }}">
+<button class="small" onClick="{{ answer }}">Send</button>
+</div>
+</sc-if>
+<button class="reply" onClick="{{ answer }}">I don't have it, ask them to use my name and address</button>
+<button class="reply" onClick="{{ answer }}">Call back later</button>
+<div class="center" style="gap: 4px; flex-wrap: wrap">
+<button class="textBtn" onClick="{{ takeOver }}">Take over the call instead</button>
+<button class="textBtn" style="color: #5e5e5e" onClick="{{ noAnswer }}">No answer (test)</button>
+</div>
+<p class="grey" style="margin: 0; text-align: center">Doch has said 'Einen Moment bitte' and is holding the line.</p>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sheet }}" hint-placeholder-val="{{ false }}">
+<div class="dim">
+<div class="sheet" role="dialog" aria-label="Add a contact">
+<div class="grab" aria-hidden="true"></div>
+<h2 class="sheetTitle">Add a contact</h2>
+<p class="mode" style="margin: 0">▭ on screen</p>
+<div class="field">
+<label class="fl" for="cName">Name</label>
+<input id="cName" class="input" value="{{ formName }}" onChange="{{ onName }}">
+</div>
+<div class="field">
+<label class="fl" for="cPhone">Phone number</label>
+<input id="cPhone" class="input" inputmode="tel" value="{{ formPhone }}" onChange="{{ onPhone }}">
+</div>
+<div class="field">
+<span class="fl">Type</span>
+<div class="chips" role="group" aria-label="Type">
+<sc-for list="{{ typeChips }}" as="t" hint-placeholder-count="4">
+<button class="chip {{ t.cls }}" aria-pressed="{{ t.on }}" onClick="{{ t.pick }}">{{ t.label }}</button>
+</sc-for>
+</div>
+</div>
+<p class="grey" style="margin: 0">Check the number. Doch will call exactly this.</p>
+<button class="primary" onClick="{{ saveContact }}">Save</button>
+<div class="center"><button class="textBtn" onClick="{{ closeSheet }}">Cancel</button></div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</div>
+
+<div class="right">
+<div class="panel">
+<p class="ptitle">Wordmark</p>
+<p class="pnote">Tap one to use it in the prototype.</p>
+<sc-for list="{{ wmOpts }}" as="w" hint-placeholder-count="2">
+<button class="wmOpt {{ w.cls }}" aria-pressed="{{ w.on }}" onClick="{{ w.pick }}">
+<span class="wmBig">{{ w.label }}</span>
+<span class="wmTag">It makes the call.</span>
+</button>
+</sc-for>
+</div>
+<div class="panel">
+<p class="ptitle">Specs</p>
+<p class="pnote">Status pill</p>
+<div class="specRow">
+<span class="pill"><span class="pdot"></span>Calling…</span>
+<span class="pill"><span class="pdot"></span>Live</span>
+<span class="pill"><span class="pdot"></span>On hold, asking you</span>
+<span class="pill"><span class="pdot"></span>Done</span>
+</div>
+<p class="pnote" style="margin-top: 8px">Transcript bubbles</p>
+<div class="chat">
+<div class="bwrap"><span class="who">Doch</span><div class="bubble b-doch">Doch, grey</div></div>
+<div class="bwrap"><span class="who">Receptionist</span><div class="bubble b-them">Receptionist, outlined</div></div>
+<div class="bwrap you"><span class="who">You</span><div class="bubble b-you">You, right side</div></div>
+</div>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1240,"height":980}}'>
+var BASE_CONTACTS = [
+  { id: "muller", name: "Hausverwaltung Müller", phone: "+49 30 123 4567", type: "Home", last: "last call today", isNew: false },
+  { id: "yilmaz", name: "Dr. Yilmaz (GP)", phone: "+49 30 987 6543", type: "Health", last: "last call 12 Sep", isNew: false },
+  { id: "nord", name: "Zahnarzt Praxis Nord", phone: "+49 30 555 0199", type: "Health", last: "never called", isNew: false }
+];
+var BASE_CALLS = [
+  { id: "c1", name: "Hausverwaltung Müller", meta: "today 10:24 · Done · Technician Thu 8 Oct 8:00" },
+  { id: "c2", name: "Dr. Yilmaz (GP)", meta: "12 Sep · Done · Appointment booked" }
+];
+var MILESTONES = [
+  { text: "Said it's an AI calling for you", at: 3500 },
+  { text: "Reported the heating fault", at: 6000 },
+  { text: "Offered Thursday 8:00, inside your range, accepted", at: 8500 },
+  { text: "They asked for your tenant number", at: 11000, hl: true }
+];
+var BUBBLES = [
+  { who: "Doch", kind: "doch", en: "Hello, I'm an AI assistant calling on behalf of Akber Ahmed. This call is being transcribed.", de: "Hallo, ich bin ein KI-Assistent und rufe im Auftrag von Akber Ahmed an. Dieses Gespräch wird transkribiert." },
+  { who: "Receptionist", kind: "them", en: "Thursday at 8:00 works. What's your tenant number?", de: "Donnerstag um 8 Uhr passt. Wie lautet Ihre Mieternummer?" },
+  { who: "You", kind: "you", en: "I don't have it, ask them to use my name and address", de: "Die habe ich gerade nicht. Bitte nehmen Sie meinen Namen und meine Adresse." },
+  { who: "Receptionist", kind: "them", en: "No problem. Your ticket number is 4471, we'll confirm by email.", de: "Kein Problem. Ihre Ticketnummer ist 4471, wir bestätigen per E-Mail." }
+];
+var PROFILE = [
+  { label: "Full name", value: "Akber Ahmed", use: "all calls" },
+  { label: "Address", value: "Beispielstraße 12, 13347 Berlin", use: "repairs" },
+  { label: "Mobile", value: "+49 176 …", use: "all calls" },
+  { label: "Email", value: "akber@…", use: "confirmations" },
+  { label: "Date of birth", value: "not saved", use: "doctors only, asked each time" },
+  { label: "Tenant number", value: "not saved", use: "" }
+];
+
+function fmt(sec) {
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+function initial() {
+  return {
+    screen: "calls", sheet: false, addFrom: "contacts", ask: false, wordmark: "Doch.",
+    selected: "muller", contacts: BASE_CONTACTS.map(function (c) { return Object.assign({}, c); }),
+    calls: BASE_CALLS.slice(), emptyCalls: false, pill: "Calling…", milestones: [], resolved: false,
+    elapsed: 0, countdown: 30, typeOpen: false, typed: "", lang: "en", expanded: null,
+    form: { name: "", phone: "+49 ", type: "Home" }, share: { name: true, address: true, mobile: true, email: true },
+    reportNew: false, savedNew: false, mic: false
+  };
+}
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = initial();
+    this.timers = [];
+  }
+  componentDidMount() {
+    var self = this;
+    this.tick = setInterval(function () {
+      var s = self.state;
+      if (s.screen !== "live") return;
+      var upd = {};
+      if (s.pill === "Live" || s.pill === "On hold, asking you") upd.elapsed = s.elapsed + 1;
+      if (s.ask && s.countdown > 0) upd.countdown = s.countdown - 1;
+      if (Object.keys(upd).length) self.setState(upd);
+    }, 1000);
+  }
+  componentWillUnmount() {
+    clearInterval(this.tick);
+    this.clearTimers();
+  }
+  later(fn, ms) { this.timers.push(setTimeout(fn, ms)); }
+  clearTimers() { this.timers.forEach(clearTimeout); this.timers = []; }
+
+  selContact() {
+    var s = this.state;
+    return s.contacts.find(function (c) { return c.id === s.selected; }) || s.contacts[0] || { name: "Hausverwaltung Müller", phone: "+49 30 123 4567", isNew: false };
+  }
+  startCall() {
+    var self = this;
+    this.clearTimers();
+    this.setState({ screen: "live", sheet: false, ask: false, pill: "Calling…", milestones: [], resolved: false, elapsed: 0, countdown: 30, typeOpen: false, typed: "", expanded: null });
+    this.later(function () { self.setState({ pill: "Live" }); }, 2000);
+    MILESTONES.forEach(function (m) {
+      self.later(function () {
+        self.setState(function (s) { return { milestones: s.milestones.concat([{ text: m.text, t: s.elapsed, hl: !!m.hl }]) }; });
+      }, m.at);
+    });
+  }
+  jumpAsk() {
+    this.clearTimers();
+    var times = [4, 31, 72, 100];
+    this.setState({
+      screen: "live", sheet: false, pill: "On hold, asking you", ask: true, resolved: false, elapsed: 102,
+      countdown: 30, typeOpen: false, typed: "", expanded: null,
+      milestones: MILESTONES.map(function (m, i) { return { text: m.text, t: times[i], hl: !!m.hl }; })
+    });
+  }
+  openAsk() {
+    var s = this.state;
+    if (s.ask || s.resolved) return;
+    this.setState({ ask: true, pill: "On hold, asking you", countdown: 30, typeOpen: false, typed: "" });
+  }
+  answer() {
+    var self = this;
+    this.setState(function (s) {
+      return {
+        ask: false, pill: "Live", resolved: true, typeOpen: false,
+        milestones: s.milestones.concat([{ text: "Told them you'll send the tenant number by email", t: s.elapsed, hl: false }])
+      };
+    });
+    this.later(function () { self.goReport(); }, 3000);
+  }
+  goReport() {
+    this.clearTimers();
+    var isNew = this.selContact().isNew;
+    this.setState(function (s) {
+      var rest = s.calls.filter(function (c) { return c.id !== "c1" && c.id !== "new"; });
+      return {
+        screen: "report", ask: false, sheet: false, pill: "Done", reportNew: isNew, savedNew: false,
+        calls: [{ id: "new", name: "Hausverwaltung Müller", meta: "today 10:24 · Done · Technician Thu 8 Oct 8:00" }].concat(rest)
+      };
+    });
+  }
+  go(screen) {
+    this.clearTimers();
+    this.setState({ screen: screen, ask: false, sheet: false, expanded: null });
+  }
+  openAdd(from) {
+    var s = this.state;
+    var screen = (s.screen === "brief" || s.screen === "contacts") ? s.screen : (from === "brief" ? "brief" : "contacts");
+    this.clearTimers();
+    this.setState({ screen: screen, ask: false, sheet: true, addFrom: screen, form: { name: "", phone: "+49 ", type: "Home" } });
+  }
+  saveContact() {
+    var s = this.state;
+    var id = "c" + Date.now();
+    var c = { id: id, name: s.form.name.trim() || "New contact", phone: s.form.phone.trim() || "+49", type: s.form.type, last: "never called", isNew: true };
+    var upd = { contacts: s.contacts.concat([c]), sheet: false };
+    if (s.addFrom === "brief") upd.selected = id;
+    this.setState(upd);
+  }
+
+  renderVals() {
+    var self = this, s = this.state;
+    var sel = this.selContact();
+    var on = function (b) { return b ? "on" : ""; };
+
+    var jumpDefs = [
+      ["Calls", "calls"], ["Brief", "brief"], ["Live call", "live"], ["Ask-you card", "ask"], ["Report", "report"],
+      ["Contacts", "contacts"], ["Profile", "profile"], ["Add contact sheet", "add"], ["Take over frame", "takeover"], ["No answer frame", "noanswer"]
+    ];
+    var current = s.sheet ? "add" : (s.ask ? "ask" : s.screen);
+    var jumps = jumpDefs.map(function (d) {
+      return {
+        label: d[0], cls: on(current === d[1]),
+        go: function () {
+          if (d[1] === "live") self.startCall();
+          else if (d[1] === "ask") self.jumpAsk();
+          else if (d[1] === "report") self.goReport();
+          else if (d[1] === "add") self.openAdd("contacts");
+          else self.go(d[1]);
+        }
+      };
+    });
+
+    var navDefs = [["Calls", "calls"], ["New call", "brief"], ["Contacts", "contacts"], ["Profile", "profile"]];
+    var navItems = navDefs.map(function (d) {
+      var cur = s.screen === d[1];
+      return {
+        label: d[0], cls: on(cur), current: cur ? "page" : "false",
+        isCalls: d[1] === "calls", isNew: d[1] === "brief", isContacts: d[1] === "contacts", isProfile: d[1] === "profile",
+        go: function () { self.go(d[1]); }
+      };
+    });
+
+    var groupNames = ["Home", "Health", "Office", "Other"];
+    var groups = groupNames.map(function (g) {
+      var items = s.contacts.filter(function (c) { return c.type === g; }).map(function (c) {
+        return Object.assign({}, c, {
+          expanded: s.expanded === c.id,
+          toggle: function () { self.setState({ expanded: s.expanded === c.id ? null : c.id }); },
+          call: function () { self.setState({ selected: c.id, screen: "brief", expanded: null }); },
+          del: function () {
+            self.setState(function (st) {
+              var left = st.contacts.filter(function (x) { return x.id !== c.id; });
+              return { contacts: left, expanded: null, selected: st.selected === c.id ? (left[0] ? left[0].id : null) : st.selected };
+            });
+          }
+        });
+      });
+      return { label: g, items: items, empty: items.length === 0, show: g !== "Office" || items.length > 0 };
+    }).filter(function (g) { return g.show; });
+
+    var shareDefs = [["name", "name"], ["address", "address"], ["mobile", "mobile"], ["email", "email"]];
+    var shares = shareDefs.map(function (d) {
+      var v = s.share[d[0]];
+      return {
+        label: d[1], on: v ? "true" : "false", cls: on(v),
+        flip: function () { var n = Object.assign({}, s.share); n[d[0]] = !v; self.setState({ share: n }); }
+      };
+    });
+
+    var lang = s.lang;
+    var bubbles = BUBBLES.map(function (b) {
+      return { who: b.who, text: lang === "en" ? b.en : b.de, cls: "b-" + b.kind, side: b.kind === "you" ? "you" : "" };
+    });
+
+    var placeholders = s.resolved ? [1] : [1, 2];
+
+    return {
+      wordmark: s.wordmark,
+      jumps: jumps,
+      emptyCls: on(s.emptyCalls), emptyOn: s.emptyCalls ? "true" : "false",
+      toggleEmpty: function () { var e = !s.emptyCalls; self.setState({ emptyCalls: e, calls: e ? [] : BASE_CALLS.slice() }); },
+      reset: function () { self.clearTimers(); self.setState(initial()); },
+
+      showHeader: s.screen !== "takeover" && s.screen !== "noanswer",
+      showNav: ["calls", "brief", "report", "contacts", "profile"].indexOf(s.screen) > -1,
+      navItems: navItems,
+      navProfile: function () { self.go("profile"); },
+      navBrief: function () { self.go("brief"); },
+
+      isCalls: s.screen === "calls", isBrief: s.screen === "brief", isLive: s.screen === "live", isReport: s.screen === "report",
+      isContacts: s.screen === "contacts", isProfile: s.screen === "profile", isTakeover: s.screen === "takeover", isNoanswer: s.screen === "noanswer",
+
+      calls: s.calls.map(function (c) { return Object.assign({}, c, { open: function () { self.clearTimers(); self.setState({ screen: "report", pill: "Done", reportNew: false }); } }); }),
+      hasCalls: s.calls.length > 0, noCalls: s.calls.length === 0,
+
+      chips: s.contacts.map(function (c) {
+        var o = c.id === s.selected;
+        return { name: c.name, on: o ? "true" : "false", cls: on(o), pick: function () { self.setState({ selected: c.id }); } };
+      }),
+      openAddBrief: function () { self.openAdd("brief"); },
+      openAddContacts: function () { self.openAdd("contacts"); },
+      micCls: on(s.mic), toggleMic: function () { self.setState({ mic: !s.mic }); },
+      sel: sel, shares: shares,
+      startCall: function () { self.startCall(); },
+
+      pill: s.pill, elapsedStr: fmt(s.elapsed),
+      milestones: s.milestones.map(function (m) { return { text: m.text, time: fmt(m.t), hl: m.hl && !s.resolved, plain: !(m.hl && !s.resolved) }; }),
+      placeholders: placeholders,
+      openAsk: function () { self.openAsk(); },
+      takeOver: function () { self.go("takeover"); },
+      noAnswer: function () { self.go("noanswer"); },
+      goReport: function () { self.goReport(); },
+
+      ask: s.ask, countdownStr: fmt(s.countdown), askPct: Math.round(s.countdown / 30 * 100) + "%",
+      typeOpen: s.typeOpen, typed: s.typed,
+      openType: function () { self.setState({ typeOpen: true }); },
+      onTyped: function (e) { self.setState({ typed: e.target.value }); },
+      answer: function () { self.answer(); },
+
+      enCls: on(lang === "en"), deCls: on(lang === "de"), isEn: lang === "en" ? "true" : "false", isDe: lang === "de" ? "true" : "false",
+      setEn: function () { self.setState({ lang: "en" }); }, setDe: function () { self.setState({ lang: "de" }); },
+      bubbles: bubbles,
+      showSave: s.reportNew && !s.savedNew, showSaved: !(s.reportNew && !s.savedNew),
+      saveNew: function () { self.setState({ savedNew: true }); },
+
+      groups: groups,
+      profile: PROFILE.map(function (p, i) { return Object.assign({}, p, { cls: i === 0 ? "first" : "" }); }),
+
+      sheet: s.sheet,
+      formName: s.form.name, formPhone: s.form.phone,
+      onName: function (e) { self.setState({ form: Object.assign({}, s.form, { name: e.target.value }) }); },
+      onPhone: function (e) { self.setState({ form: Object.assign({}, s.form, { phone: e.target.value }) }); },
+      typeChips: ["Home", "Health", "Office", "Other"].map(function (t) {
+        var o = s.form.type === t;
+        return { label: t, on: o ? "true" : "false", cls: on(o), pick: function () { self.setState({ form: Object.assign({}, s.form, { type: t }) }); } };
+      }),
+      saveContact: function () { self.saveContact(); },
+      closeSheet: function () { self.setState({ sheet: false }); },
+
+      wmOpts: ["Doch.", "Doch"].map(function (w) {
+        var o = s.wordmark === w;
+        return { label: w, on: o ? "true" : "false", cls: on(o), pick: function () { self.setState({ wordmark: w }); } };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>
