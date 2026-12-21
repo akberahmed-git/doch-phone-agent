@@ -1,14 +1,16 @@
 "use client";
 
-// The New call screen: pick who to call, then brief Doch EN by voice, in English.
-// When the briefing ends, what Doch EN collected becomes the plan.
+// The New call screen, in two steps: first pick who to call, then brief Doch EN by voice,
+// in English. When the briefing ends, what Doch EN collected becomes the plan.
+// Coming from a contact's Call button (or Call again), the contact is already picked,
+// so it opens straight on the second step.
 
 import { PROVIDER_DOWN_NOTE, useProviderStatus } from "./ProviderStatus";
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useEffect, useRef, useState } from "react";
 import type { BriefingResult } from "@/lib/briefing";
 import type { ContactInfo } from "./screens";
-import { PageTitle, Shell, type MainScreen } from "./ui";
+import { PageTitle, PrimaryButton, Shell, type MainScreen } from "./ui";
 
 type Phase = "idle" | "connecting" | "live" | "writing" | "error";
 type Bubble = { role: "doch" | "you"; text: string };
@@ -46,6 +48,7 @@ export function Brief(props: Props) {
 }
 
 function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, firstName, fullName, connection, onBriefed }: Props) {
+  const [step, setStep] = useState<"who" | "what">(selected ? "what" : "who");
   const [phase, setPhase] = useState<Phase>("idle");
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [error, setError] = useState("");
@@ -181,7 +184,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
 
   async function start() {
     if (!selected) {
-      setError("Pick who Doch should call first, or add their number.");
+      setStep("who");
       return;
     }
     setError("");
@@ -293,27 +296,61 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
   const busy = phase === "live" || phase === "connecting" || phase === "writing";
   const provider = useProviderStatus();
 
+  if (step === "who") {
+    return (
+      <Shell current="brief" navigate={navigate}>
+        <main className="screen-scroll brief-scroll">
+          <PageTitle>Who should Doch call?</PageTitle>
+          <p className="page-intro">Don&apos;t know who to call? Look them up on Doctolib or Maps first, then add the number.</p>
+          {/* Only people this user has called before, plus whoever was just added. */}
+          {contacts.length > 0 ? (
+            <div className="list-section pick-list" role="radiogroup" aria-label="Who to call">
+              {contacts.map((contact) => (
+                <button
+                  className={`pick-row ${selected === contact.name ? "selected" : ""}`}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected === contact.name}
+                  onClick={() => select(contact)}
+                  key={contact.name}
+                >
+                  <span>
+                    <strong>{contact.name}</strong>
+                    <small>{(contact.connection || "First contact").split(" at")[0]}</small>
+                  </span>
+                  <i className="pick-dot" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="pick-empty">No one yet. Add the number of who Doch should call.</p>
+          )}
+          <button className="pill-button" type="button" onClick={openAdd}>
+            + New contact
+          </button>
+        </main>
+        {contacts.length > 0 && (
+          <div className="brief-next">
+            <PrimaryButton onClick={() => setStep("what")} disabled={!selected}>
+              Next
+            </PrimaryButton>
+          </div>
+        )}
+      </Shell>
+    );
+  }
+
   return (
     <Shell current="brief" navigate={navigate}>
       <main className="screen-scroll brief-scroll">
-        <PageTitle>Who should Doch call?</PageTitle>
-        <p className="page-intro">Don&apos;t know who to call? Look them up on Doctolib or Maps first, then add the number.</p>
-        {/* Only people this user has called before, so a new user starts with an empty list. */}
-        {contacts.length > 0 && (
-          <div className="chip-scroll">
-            {contacts.map((contact) => (
-              <button className={selected === contact.name ? "selected" : ""} type="button" disabled={busy} onClick={() => {
-                  select(contact);
-                  setError("");
-                }} key={contact.name}>
-                {contact.name}
-              </button>
-            ))}
-          </div>
-        )}
-        <button className="new-contact-button" type="button" disabled={busy} onClick={openAdd}>
-          + New contact
-        </button>
+        <p className="calling-line">
+          <span>
+            Calling <strong>{selected}</strong>
+          </span>
+          <button className="text-link" type="button" disabled={busy} onClick={() => setStep("who")}>
+            Change
+          </button>
+        </p>
         <section className="voice-section">
           <h2 className="voice-title">Tell Doch what it&apos;s about</h2>
           {bubbles.length === 0 && phase !== "live" && phase !== "connecting" && (
