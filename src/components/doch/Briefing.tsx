@@ -302,7 +302,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
         <main className="screen-scroll brief-scroll">
           <PageTitle>Who should Doch call?</PageTitle>
           <p className="page-intro">Don&apos;t know who to call? Look them up on Doctolib or Maps first, then add the number.</p>
-          {/* Only people this user has called before, plus whoever was just added. */}
+          {/* People called before, then other saved contacts, plus whoever was just added. */}
           {contacts.length > 0 ? (
             <div className="list-section pick-list" role="radiogroup" aria-label="Who to call">
               {contacts.map((contact) => (

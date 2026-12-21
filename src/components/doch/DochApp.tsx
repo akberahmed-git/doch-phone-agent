@@ -350,14 +350,17 @@ export default function DochApp() {
 
   if (!ready) return <div className="doch-root" />;
 
-  // New call shows only people this user has called before, newest first, plus whoever is
-  // picked right now (e.g. a contact just added). A new user sees none, only New contact.
+  // New call lists people this user has called before, newest first, then their other saved
+  // contacts, plus whoever is picked right now (e.g. a contact just added). A new user sees none.
   const calledContacts: ContactInfo[] = [];
   for (const c of calls) {
     const name = c.plan.contactName;
     if (!name || calledContacts.some((x) => x.name === name)) continue;
     const saved = contacts.find((x) => x.name === name);
     calledContacts.push(saved ?? { name, phone: c.plan.phone, group: "Other", connection: c.plan.connection, german: c.plan.germanName || name });
+  }
+  for (const c of contacts) {
+    if (!c.sample && !calledContacts.some((x) => x.name === c.name)) calledContacts.push(c);
   }
   if (plan.contactName && !calledContacts.some((x) => x.name === plan.contactName)) {
     const saved = contacts.find((x) => x.name === plan.contactName);
