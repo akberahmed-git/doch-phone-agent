@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The exported low-fi prototype is a built bundle, not our code.
+    "public/prototype/**",
   ]),
 ]);
 
