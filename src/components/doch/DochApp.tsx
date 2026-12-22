@@ -17,6 +17,7 @@ import {
   Contacts,
   EditPlanSheet,
   PlanSheet,
+  groupFor,
   ProfileScreen,
   SampleReport,
   Setup,
@@ -424,7 +425,15 @@ export default function DochApp() {
               fullName={profile.fullName}
               connection={plan.connection}
               onBriefed={(fields, typed) => {
-                updatePlan(planFromBriefing(plan, fields, typed));
+                const next = planFromBriefing(plan, fields, typed);
+                updatePlan(next);
+                // If the briefing learned your connection to a saved contact, keep it, so Doch asks only once.
+                const saved = contacts.find((c) => c.name === next.contactName);
+                if (saved && !saved.connection && next.connection.trim()) {
+                  const list = contacts.map((c) => (c === saved ? { ...c, connection: next.connection.trim(), group: c.group === "Other" ? groupFor(next.connection) : c.group } : c));
+                  setContacts(list);
+                  save("doch.contacts", { list: list.filter((c) => !c.sample) });
+                }
                 setPlanOpen(true);
               }}
             />

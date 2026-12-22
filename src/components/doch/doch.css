@@ -651,3 +651,9 @@
 .calling-line > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .calling-line strong { color: var(--ink); font-weight: 600; }
 .calling-line .text-link:disabled { opacity: .5; }
+
+/* Add contact: your connection as tap chips (tap again to clear) */
+.connection-field { border-top: .5px solid var(--line); }
+.connection-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.connection-chips button { min-height: 36px; padding: 7px 13px; border: 0; border-radius: 999px; background: var(--tint); color: var(--ink); font-size: 15px; line-height: 20px; font-weight: 500; }
+.connection-chips button.selected { background: var(--their-soft); color: var(--their-strong); box-shadow: inset 0 0 0 1.5px var(--their); font-weight: 600; }

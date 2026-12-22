@@ -1237,6 +1237,37 @@ export function ContactDetailSheet({ contact, close, call }: { contact: ContactI
   );
 }
 
+// Your connection to a contact. Optional: empty means it's the first contact.
+const CONNECTIONS = ["Tenant", "Patient", "Customer", "Someone I know", "Other"] as const;
+type ConnectionChoice = (typeof CONNECTIONS)[number];
+
+// Tenant goes in Home, Patient in Health, everything else in Other.
+export function groupFor(connection: string) {
+  if (/^tenant/i.test(connection)) return "Home";
+  if (/^patient/i.test(connection)) return "Health";
+  return "Other";
+}
+
+function ConnectionField({ value, onChange, other, onOther }: { value: ConnectionChoice | ""; onChange: (v: ConnectionChoice | "") => void; other: string; onOther: (v: string) => void }) {
+  const hint = value === "Other" ? "A word or two, like Member, Student or Parent." : value ? "Doch uses this on the call." : "Skip it if it's the first contact.";
+  return (
+    <div className="field connection-field" role="radiogroup" aria-label="Your connection">
+      <span className="field-label">Your connection (optional)</span>
+      <div className="connection-chips">
+        {CONNECTIONS.map((c) => (
+          <button key={c} type="button" role="radio" aria-checked={value === c} className={value === c ? "selected" : ""} onClick={() => onChange(value === c ? "" : c)}>
+            {c}
+          </button>
+        ))}
+      </div>
+      {value === "Other" && (
+        <input className="other-input active" value={other} onChange={(e) => onOther(e.target.value)} maxLength={40} placeholder="Member" aria-label="Your connection" autoFocus />
+      )}
+      <small className="field-hint">{hint}</small>
+    </div>
+  );
+}
+
 export function AddContactSheet({ close, save }: { close: () => void; save: (contact: ContactInfo) => void }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("+49");
@@ -1244,6 +1275,8 @@ export function AddContactSheet({ close, save }: { close: () => void; save: (con
   const [germanTouched, setGermanTouched] = useState(false);
   // The German name follows the Name field. It only opens up for editing if the spoken form differs.
   const [editGerman, setEditGerman] = useState(false);
+  const [connection, setConnection] = useState<ConnectionChoice | "">("");
+  const [otherText, setOtherText] = useState("");
   const container = useRef<HTMLDivElement>(null);
   const errors = {
     name: requiredError(name, "Add a name for this contact."),
@@ -1299,10 +1332,14 @@ export function AddContactSheet({ close, save }: { close: () => void; save: (con
               </p>
             )
           )}
+          <ConnectionField value={connection} onChange={setConnection} other={otherText} onOther={setOtherText} />
         </div>
         <PrimaryButton
           onClick={() =>
-            v.submit(container.current, () => save({ name: name.trim(), phone, group: "Other", connection: "", german: stripArticle(germanName) }))
+            v.submit(container.current, () => {
+              const said = connection === "Other" ? otherText.trim() : connection;
+              save({ name: name.trim(), phone, group: groupFor(said), connection: said, german: stripArticle(germanName) });
+            })
           }
         >
           Save contact
