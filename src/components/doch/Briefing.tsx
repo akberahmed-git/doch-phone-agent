@@ -323,11 +323,19 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
               ))}
             </div>
           ) : (
-            <p className="pick-empty">No one yet. Add the number of who Doch should call.</p>
+            // Same empty state as Contacts, with the main button to add someone.
+            <div className="calls-empty pick-empty">
+              <h2>No one yet</h2>
+              <p>Add the number of who Doch should call.</p>
+              <PrimaryButton onClick={openAdd}>+ New contact</PrimaryButton>
+            </div>
           )}
-          <button className="pill-button" type="button" onClick={openAdd}>
-            + New contact
-          </button>
+          {/* With contacts listed, Next is the main button, so New contact stays a quieter pill. */}
+          {contacts.length > 0 && (
+            <button className="pill-button" type="button" onClick={openAdd}>
+              + New contact
+            </button>
+          )}
         </main>
         {contacts.length > 0 && (
           <div className="brief-next">
