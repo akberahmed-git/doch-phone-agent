@@ -1195,9 +1195,20 @@ export function Contacts({ contacts, navigate, openAdd, openDetail }: { contacts
   );
 }
 
-export function ContactDetailSheet({ contact, close, call }: { contact: ContactInfo; close: () => void; call: () => void }) {
+export function ContactDetailSheet({ contact, close, call, edit }: { contact: ContactInfo; close: () => void; call: () => void; edit?: () => void }) {
   return (
-    <SheetFrame title={contact.name} close={close} className="contact-detail-sheet">
+    <SheetFrame
+      title={contact.name}
+      close={close}
+      className="contact-detail-sheet"
+      action={
+        edit && !contact.sample ? (
+          <button className="text-link sheet-edit" type="button" onClick={edit}>
+            Edit
+          </button>
+        ) : undefined
+      }
+    >
       <div className="list-section contact-details">
         <p>
           <span>Phone number</span>
@@ -1268,15 +1279,18 @@ function ConnectionField({ value, onChange, other, onOther }: { value: Connectio
   );
 }
 
-export function AddContactSheet({ close, save }: { close: () => void; save: (contact: ContactInfo) => void }) {
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("+49");
-  const [germanName, setGermanName] = useState("");
-  const [germanTouched, setGermanTouched] = useState(false);
+// Add contact, or Edit contact when an existing contact is passed in.
+export function AddContactSheet({ close, save, initial, remove }: { close: () => void; save: (contact: ContactInfo) => void; initial?: ContactInfo; remove?: () => void }) {
+  const known = initial ? (CONNECTIONS as readonly string[]).includes(initial.connection) : false;
+  const [name, setName] = useState(initial?.name ?? "");
+  const [phone, setPhone] = useState(initial?.phone || "+49");
+  const [germanName, setGermanName] = useState(initial?.german ?? "");
+  const [germanTouched, setGermanTouched] = useState(!!initial && initial.german !== initial.name);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   // The German name follows the Name field. It only opens up for editing if the spoken form differs.
   const [editGerman, setEditGerman] = useState(false);
-  const [connection, setConnection] = useState<ConnectionChoice | "">("");
-  const [otherText, setOtherText] = useState("");
+  const [connection, setConnection] = useState<ConnectionChoice | "">(!initial?.connection ? "" : known ? (initial.connection as ConnectionChoice) : "Other");
+  const [otherText, setOtherText] = useState(initial?.connection && !known ? initial.connection : "");
   const container = useRef<HTMLDivElement>(null);
   const errors = {
     name: requiredError(name, "Add a name for this contact."),
@@ -1285,7 +1299,7 @@ export function AddContactSheet({ close, save }: { close: () => void; save: (con
   };
   const v = useValidation(errors, { name: !name.trim(), phone: !parsePhone(phone).digits, german: !germanName.trim() });
   return (
-    <SheetFrame title="Add contact" close={close}>
+    <SheetFrame title={initial ? "Edit contact" : "Add contact"} close={close}>
       <div ref={container}>
         <div className="form-section compact">
           <TextField
@@ -1342,8 +1356,26 @@ export function AddContactSheet({ close, save }: { close: () => void; save: (con
             })
           }
         >
-          Save contact
+          {initial ? "Save changes" : "Save contact"}
         </PrimaryButton>
+        {remove &&
+          (confirmDelete ? (
+            <div className="delete-confirm" role="alert">
+              <p>Delete {initial?.name}? Your past calls and reports stay.</p>
+              <div>
+                <button className="text-link" type="button" onClick={() => setConfirmDelete(false)}>
+                  Keep
+                </button>
+                <button className="text-link danger-link" type="button" onClick={remove}>
+                  Delete
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button className="text-link danger-link delete-contact" type="button" onClick={() => setConfirmDelete(true)}>
+              Delete contact
+            </button>
+          ))}
       </div>
     </SheetFrame>
   );

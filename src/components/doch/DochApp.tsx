@@ -121,6 +121,9 @@ export default function DochApp() {
   const [editOpen, setEditOpen] = useState<false | "plain" | "errors">(false);
   const [addOpen, setAddOpen] = useState(false);
   const [detail, setDetail] = useState<ContactInfo | null>(null);
+  const [editing, setEditing] = useState<ContactInfo | null>(null);
+  // Contacts deleted by the user, so New call doesn't bring them back from call history.
+  const [removed, setRemoved] = useState<string[]>([]);
   const { state: call, start, markAnswered, clear, hangUp } = useLiveCall();
   const [now, setNow] = useState(() => Date.now());
   const savedCallFor = useRef<number | null>(null);
@@ -146,6 +149,7 @@ export default function DochApp() {
         // Contacts saved before the no-article rule may still say "der …".
         .map((c) => ({ ...c, german: stripArticle(c.german) })));
     setShowSamples(load<{ on: boolean }>("doch.samples", { on: false }).on);
+    setRemoved(load<{ list: string[] }>("doch.contacts.removed", { list: [] }).list);
     // A summary still "pending" from a closed tab will never arrive: offer Try again instead.
     setCalls(load<{ list: FinishedCall[] }>("doch.calls", { list: [] }).list.map((c) => (c.summaryState === "pending" ? { ...c, summaryState: "failed" } : c)));
     setScreen(setupDone ? "calls" : "setup");
@@ -305,6 +309,13 @@ export default function DochApp() {
     setScreen(next);
   }, []);
 
+  function unremove(name: string) {
+    if (!removed.includes(name)) return;
+    const gone = removed.filter((n) => n !== name);
+    setRemoved(gone);
+    save("doch.contacts.removed", { list: gone });
+  }
+
   function updatePlan(next: Plan) {
     setPlan(next);
     save("doch.plan.v2", next);
@@ -356,7 +367,7 @@ export default function DochApp() {
   const calledContacts: ContactInfo[] = [];
   for (const c of calls) {
     const name = c.plan.contactName;
-    if (!name || calledContacts.some((x) => x.name === name)) continue;
+    if (!name || removed.includes(name) || calledContacts.some((x) => x.name === name)) continue;
     const saved = contacts.find((x) => x.name === name);
     calledContacts.push(saved ?? { name, phone: c.plan.phone, group: "Other", connection: c.plan.connection, german: c.plan.germanName || name });
   }
@@ -512,6 +523,7 @@ export default function DochApp() {
               close={() => setAddOpen(false)}
               save={(contact) => {
                 const next = [...contacts.filter((c) => c.name !== contact.name), contact];
+                unremove(contact.name);
                 setContacts(next);
                 save("doch.contacts", { list: next.filter((c) => !c.sample) });
                 setAddOpen(false);
@@ -529,6 +541,36 @@ export default function DochApp() {
                 selectContact(detail);
                 setDetail(null);
                 setScreen("brief");
+              }}
+              edit={() => {
+                setEditing(detail);
+                setDetail(null);
+              }}
+            />
+          )}
+          {editing && (
+            <AddContactSheet
+              initial={editing}
+              close={() => setEditing(null)}
+              save={(contact) => {
+                const next = [...contacts.filter((c) => c.name !== editing.name && c.name !== contact.name), contact];
+                unremove(contact.name);
+                setContacts(next);
+                save("doch.contacts", { list: next.filter((c) => !c.sample) });
+                // A plan for this contact picks up the change too.
+                if (plan.contactName === editing.name) {
+                  updatePlan({ ...plan, contactName: contact.name, germanName: contact.german, connection: contact.connection, phone: contact.phone });
+                }
+                setEditing(null);
+              }}
+              remove={() => {
+                const gone = [...removed.filter((n) => n !== editing.name), editing.name];
+                setRemoved(gone);
+                save("doch.contacts.removed", { list: gone });
+                const next = contacts.filter((c) => c.name !== editing.name);
+                setContacts(next);
+                save("doch.contacts", { list: next.filter((c) => !c.sample) });
+                setEditing(null);
               }}
             />
           )}

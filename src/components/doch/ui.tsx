@@ -180,7 +180,7 @@ export function StatusBar() {
   );
 }
 
-export function SheetFrame({ title, close, children, className = "" }: { title: string; close: () => void; children: ReactNode; className?: string }) {
+export function SheetFrame({ title, close, children, className = "", action }: { title: string; close: () => void; children: ReactNode; className?: string; action?: ReactNode }) {
   return (
     <div className="overlay">
       <button className="sheet-backdrop" type="button" onClick={close} aria-label="Close" />
@@ -188,6 +188,7 @@ export function SheetFrame({ title, close, children, className = "" }: { title: 
         <div className="grabber" />
         <div className="sheet-title-row">
           <h2>{title}</h2>
+          {action}
           <button className="close-button" type="button" onClick={close} aria-label="Close">
             <svg viewBox="0 0 12 12" aria-hidden="true">
               <path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
