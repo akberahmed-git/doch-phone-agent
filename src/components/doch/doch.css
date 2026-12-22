@@ -514,8 +514,9 @@
 
 /* Welcome illustration (option N): the call goes out in clay rings, the business replies in teal dashes.
    Colours are the coral and teal scales of the Two Voices system (coral-300 to 500, teal-300 to 500). */
-.welcome-art { flex: 1; min-height: 200px; margin: 0 -22px; display: flex; align-items: center; justify-content: center; }
-.welcome-art svg { width: 100%; max-width: 390px; height: auto; }
+/* The art takes whatever height is left, so the whole welcome fits short screens and small embeds without scrolling. */
+.welcome-art { flex: 1 1 0; min-height: 72px; overflow: hidden; margin: 0 -22px; display: flex; align-items: center; justify-content: center; }
+.welcome-art svg { width: auto; height: 100%; max-width: min(100%, 390px); max-height: 100%; }
 /* Constant loop, 3.6s: a wave runs out through the rings without a break, and the reply arrives line by line,
    holds, and clears for the next one. Like a call going out and being answered, over and over. */
 .welcome-rings circle { transform-origin: 118px 164px; animation: welcome-ring 3.6s ease-in-out infinite both; }
@@ -542,6 +543,11 @@
 .welcome-points { margin: 22px 0 0; padding: 0; display: grid; gap: 14px; list-style: none; }
 .welcome-points li { color: var(--ink-soft); font-size: 17px; line-height: 24px; }
 .welcome-step .primary-button { margin-top: 32px !important; }
+@media (max-height: 700px) {
+  .welcome-points { margin-top: 16px; gap: 10px; }
+  .welcome-points li { font-size: 16px; line-height: 22px; }
+  .welcome-step .primary-button { margin-top: 20px !important; }
+}
 
 /* About you: the reason sits under the title, before the fields (fix 8) */
 .about-why { font-size: 17px; }
