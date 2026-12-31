@@ -6,6 +6,7 @@ import type { Plan } from "@/components/doch/types";
 import type { CallSummary } from "./summary";
 
 export type ScriptLine = { speaker: "business" | "doch"; german: string; english: string };
+export type BriefingLine = { role: "doch" | "you"; text: string };
 export type SampleChoice = "take" | "morning" | "leave" | "timeout";
 
 export const SAMPLE_USER = { fullName: "Sarah Malone", firstName: "Sarah", spoken: "Frau Malone" };
@@ -50,6 +51,18 @@ export function makeSample(today = new Date()) {
     proxyOther: "",
     ifNotPossible: "check",
   };
+
+  // The briefing. Doch's first line is the real one (Doch EN's first message).
+  const briefing: BriefingLine[] = [
+    { role: "doch", text: `Hi ${SAMPLE_USER.firstName}, I'm Doch. I'll call Praxis Yilmaz for you. What's it about?` },
+    { role: "you", text: "I need a check-up. I'm already a patient there." },
+    { role: "doch", text: "Okay, a check-up. When could you go?" },
+    { role: "you", text: `${tue.english} or ${wed.english}, between 9 and 12.` },
+    { role: "doch", text: "If they can't do those, should I take the earliest they offer, or check with you first?" },
+    { role: "you", text: "Check with me first." },
+    { role: "doch", text: "Will do. The call comes from your number, so they'll see it. Are you ready to make the call?" },
+    { role: "you", text: "Yes, go ahead." },
+  ];
 
   const opening: ScriptLine[] = [
     { speaker: "business", german: "Praxis Yilmaz, guten Tag.", english: "Praxis Yilmaz, hello." },
@@ -212,7 +225,7 @@ export function makeSample(today = new Date()) {
   const choiceFor = (answer: string | null): SampleChoice =>
     answer === options.take ? "take" : answer === options.morning ? "morning" : answer === options.leave ? "leave" : "timeout";
 
-  return { plan, opening, question, endings, summaries, stopped, choiceFor };
+  return { plan, briefing, opening, question, endings, summaries, stopped, choiceFor };
 }
 
 export type Sample = ReturnType<typeof makeSample>;

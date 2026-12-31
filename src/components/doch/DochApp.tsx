@@ -407,13 +407,6 @@ export default function DochApp() {
         <div className="prototype-canvas">
           <div className="phone-frame">
             <SampleCall
-              background={
-                inSetup ? (
-                  <Setup profile={profile} onDone={() => undefined} onSample={() => undefined} />
-                ) : (
-                  <Calls navigate={() => undefined} live={null} showSamples={showSamples} calls={calls} openLive={() => undefined} openCall={() => undefined} openSample={() => undefined} />
-                )
-              }
               realCallLabel={inSetup ? "Use your own number" : "Make a real call"}
               close={() => {
                 setSetupStart(0);

@@ -1,28 +1,27 @@
 "use client";
 
-// "Try a sample call": plan, live call and report with a made-up patient and practice.
+// "Try a sample call": briefing, plan, live call and report with a made-up patient and practice.
 // Uses the real screens, but keeps everything in memory: nothing is dialled, sent or saved.
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { makeSample, SAMPLE_USER } from "@/lib/sample-call";
 import { LiveCall } from "./LiveCall";
+import { SampleBriefing } from "./SampleBriefing";
 import { CallReport, PlanSheet } from "./screens";
 import type { FinishedCall } from "./types";
 import { useSampleCall } from "./useSampleCall";
 
 export function SampleCall({
-  background,
   realCallLabel,
   close,
   makeRealCall,
 }: {
-  background: ReactNode; // the screen it was opened from, shown behind the plan
   realCallLabel: string;
   close: () => void;
   makeRealCall: () => void;
 }) {
   const [sample] = useState(() => makeSample());
-  const [stage, setStage] = useState<"plan" | "live" | "report">("plan");
+  const [stage, setStage] = useState<"briefing" | "plan" | "live" | "report">("briefing");
   const { state, summary, start, answer, hangUp, stop } = useSampleCall(sample);
   const ended = state.phase === "ended";
 
@@ -33,9 +32,9 @@ export function SampleCall({
     return () => window.clearTimeout(timer);
   }, [ended, stage]);
 
-  function playAgain() {
+  function backTo(next: "briefing" | "plan") {
     stop();
-    setStage("plan");
+    setStage(next);
   }
 
   const report: FinishedCall = {
@@ -52,33 +51,33 @@ export function SampleCall({
 
   return (
     <>
+      {(stage === "briefing" || stage === "plan") && (
+        <div className="sample-background" inert={stage === "plan"}>
+          <SampleBriefing business={sample.plan.contactName} lines={sample.briefing} done={stage === "plan"} onDone={() => setStage("plan")} close={close} />
+        </div>
+      )}
       {stage === "plan" && (
-        <>
-          <div className="sample-background" inert>
-            {background}
-          </div>
-          <PlanSheet
-            plan={sample.plan}
-            userName={SAMPLE_USER.spoken}
-            onClose={close}
-            onCall={() => {
-              setStage("live");
-              void start();
-            }}
-            callBusy={false}
-            sample
-          />
-        </>
+        <PlanSheet
+          plan={sample.plan}
+          userName={SAMPLE_USER.spoken}
+          onClose={close}
+          onCall={() => {
+            setStage("live");
+            void start();
+          }}
+          callBusy={false}
+          sample
+        />
       )}
       {stage === "live" && (
         <LiveCall
           state={state}
           userName={SAMPLE_USER.fullName}
-          goBack={playAgain}
+          goBack={() => backTo("plan")}
           openReport={() => setStage("report")}
           onAnswered={(id, text) => void answer(id, text)}
           hangUp={hangUp}
-          backToPlan={playAgain}
+          backToPlan={() => backTo("plan")}
           sample
         />
       )}
@@ -87,7 +86,7 @@ export function SampleCall({
           call={report}
           userName={SAMPLE_USER.fullName}
           done={close}
-          again={playAgain}
+          again={() => backTo("briefing")}
           retrySummary={() => undefined}
           sample={{ realCallLabel, makeRealCall }}
         />

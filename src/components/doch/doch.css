@@ -681,3 +681,5 @@
 .sample-actions { text-align: center; }
 .sample-actions .text-link { margin-top: 4px; }
 @media (max-width: 470px) { .sample-tag { top: calc(max(12px, env(safe-area-inset-top)) + 7px); } }
+.sample-skip { bottom: 20px; }
+.brief-scroll.sample-briefing { padding-bottom: 84px !important; }
