@@ -14,21 +14,18 @@ const at = (iso: string) => new Date(`${iso}T12:00:00Z`);
 const plus = (d: Date, days: number) => new Date(d.getTime() + days * DAY_MS);
 const long = (d: Date) => `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 
-// Today and the next four full weeks, grouped the way people say them ("next Tuesday").
+// Today and the next four full weeks, one line per day, worded the way people say it. Grouped by
+// week in one long line, Doch EN still misread it once ("Thursday next week" as the 8th, not the 7th).
 export function briefingCalendar(today: string, isHoliday: (iso: string) => boolean): string {
   const start = at(today);
-  const lines = [`Today: ${long(start)} ${start.getUTCFullYear()}`];
+  const lines = [`Today is ${long(start)} ${start.getUTCFullYear()}`];
   const toSunday = (7 - start.getUTCDay()) % 7;
-  const names = ["This week", "Next week", "In two weeks", "In three weeks", "In four weeks"];
-  for (let week = 0; week < names.length; week++) {
-    const from = week === 0 ? 1 : toSunday + 1 + (week - 1) * 7;
-    const to = toSunday + week * 7;
-    const days: string[] = [];
-    for (let n = from; n <= to; n++) {
-      const d = plus(start, n);
-      days.push(`${long(d)}${isHoliday(d.toISOString().slice(0, 10)) ? " (public holiday)" : ""}`);
-    }
-    if (days.length) lines.push(`${names[week]}: ${days.join(", ")}`);
+  const weeks = ["this week", "next week", "in two weeks", "in three weeks", "in four weeks"];
+  for (let n = 1; n <= toSunday + 28; n++) {
+    const d = plus(start, n);
+    const week = weeks[n <= toSunday ? 0 : Math.ceil((n - toSunday) / 7)];
+    const holiday = isHoliday(d.toISOString().slice(0, 10)) ? " (public holiday)" : "";
+    lines.push(`${DAYS[d.getUTCDay()]} ${week}: ${long(d)}${holiday}`);
   }
   return lines.join("\n");
 }

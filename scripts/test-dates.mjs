@@ -41,10 +41,14 @@ test("catches dates that passed or don't exist", () => {
 
 test("the calendar has the right days, across the new year", () => {
   const cal = briefingCalendar(NYE, (iso) => iso === "2027-01-01").split("\n");
-  assert.equal(cal[0], "Today: Thursday 31 December 2026");
-  assert.equal(cal[1], "This week: Friday 1 January (public holiday), Saturday 2 January, Sunday 3 January");
-  assert.match(cal[2], /^Next week: Monday 4 January, Tuesday 5 January, .*Sunday 10 January$/);
-  assert.equal(cal.length, 6);
-  assert.match(briefingCalendar("2027-01-03", () => false).split("\n")[1], /^Next week: Monday 4 January/);
-  for (const day of cal.slice(1).flatMap((l) => l.split(": ")[1].split(", "))) ok(day);
+  assert.equal(cal[0], "Today is Thursday 31 December 2026");
+  assert.equal(cal[1], "Friday this week: Friday 1 January (public holiday)");
+  assert.ok(cal.includes("Monday next week: Monday 4 January"));
+  assert.ok(cal.includes("Thursday next week: Thursday 7 January"));
+  assert.ok(cal.includes("Wednesday in two weeks: Wednesday 13 January"));
+  assert.equal(cal.at(-1), "Sunday in four weeks: Sunday 31 January");
+  assert.equal(cal.length, 1 + 3 + 28);
+  // On a Sunday, "next week" starts tomorrow.
+  assert.equal(briefingCalendar("2027-01-03", () => false).split("\n")[1], "Monday next week: Monday 4 January");
+  for (const line of cal.slice(1)) ok(line.split(": ")[1]);
 });
