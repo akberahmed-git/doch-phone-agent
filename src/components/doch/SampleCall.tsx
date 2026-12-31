@@ -5,7 +5,7 @@
 // simulated: nobody is dialled, and nothing is saved in the app.
 
 import { useEffect, useMemo, useState } from "react";
-import { cleanName, DEFAULT_NAME, defaultWishes, makeSample, PRACTICE, scriptedBriefing, visitor, type Wishes } from "@/lib/sample-call";
+import { cleanName, defaultWishes, makeSample, PRACTICE, scriptedBriefing, visitor, type Wishes } from "@/lib/sample-call";
 import { LiveCall } from "./LiveCall";
 import { SampleBriefing } from "./SampleBriefing";
 import { SampleVoice } from "./SampleVoice";
@@ -13,6 +13,7 @@ import { CallReport, PlanSheet } from "./screens";
 import type { FinishedCall } from "./types";
 import { BackButton, Shell } from "./ui";
 import { useSampleCall } from "./useSampleCall";
+import { startVoice, warmUp, type VoiceStart } from "./voiceStart";
 
 export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLabel: string; close: () => void; makeRealCall: () => void }) {
   const [scripted] = useState(() => {
@@ -20,7 +21,9 @@ export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLab
     return { wishes, briefing: scriptedBriefing(wishes) };
   });
   const [wishes, setWishes] = useState<Wishes>(scripted.wishes);
-  const [name, setName] = useState(DEFAULT_NAME);
+  const [name, setName] = useState("");
+  const [nameMissing, setNameMissing] = useState(false);
+  const [voice, setVoice] = useState<VoiceStart | null>(null);
   const [mode, setMode] = useState<"watch" | "talk">("talk");
   // Goes up each time they come back to change the plan, so Doch starts a fresh conversation.
   const [changes, setChanges] = useState(0);
@@ -35,6 +38,11 @@ export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLab
     const timer = window.setTimeout(() => setStage("report"), 2000);
     return () => window.clearTimeout(timer);
   }, [ended, stage]);
+
+  // Have a link to Doch ready on the two screens where the next tap starts a talk.
+  useEffect(() => {
+    if (stage === "start" || (stage === "plan" && mode === "talk")) warmUp();
+  }, [mode, stage]);
 
   function backTo(next: "start" | "plan") {
     stop();
@@ -72,7 +80,14 @@ export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLab
               id="sample-start"
               onSubmit={(e) => {
                 e.preventDefault();
-                setName(cleanName(name));
+                const clean = cleanName(name);
+                if (!clean) {
+                  setNameMissing(true);
+                  return;
+                }
+                // First thing in the tap, or iPhones won't let Doch speak straight away.
+                setVoice(startVoice());
+                setName(clean);
                 setMode("talk");
                 setChanges(0);
                 setStage("briefing");
@@ -80,7 +95,21 @@ export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLab
             >
               <label className="sample-name">
                 <span>What should Doch call you?</span>
-                <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="off" onFocus={(e) => e.target.select()} />
+                <input
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setNameMissing(false);
+                  }}
+                  maxLength={24}
+                  autoComplete="off"
+                  aria-invalid={nameMissing || undefined}
+                />
+                {nameMissing && (
+                  <small className="field-message" role="alert">
+                    Add a first name. It doesn&apos;t have to be your real one.
+                  </small>
+                )}
               </label>
             </form>
             <div className="sample-start-actions">
@@ -101,9 +130,10 @@ export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLab
         <div className="sample-background" inert={stage === "plan"}>
           {mode === "watch" ? (
             <SampleBriefing business={PRACTICE} lines={scripted.briefing} done={stage === "plan"} onDone={() => setStage("plan")} close={close} />
-          ) : (
+          ) : voice ? (
             <SampleVoice
               key={changes}
+              first={voice}
               name={name}
               current={changes > 0 ? wishes : null}
               done={stage === "plan"}
@@ -114,7 +144,7 @@ export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLab
               otherWay={changes > 0 ? { label: "Keep the plan as it is", go: () => setStage("plan") } : { label: "Watch the sample", go: watch }}
               close={() => setStage(changes > 0 ? "plan" : "start")}
             />
-          )}
+          ) : null}
         </div>
       )}
       {stage === "plan" && (
@@ -134,6 +164,7 @@ export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLab
             ...(mode === "talk"
               ? {
                   change: () => {
+                    setVoice(startVoice());
                     setChanges((n) => n + 1);
                     setStage("briefing");
                   },
@@ -147,7 +178,6 @@ export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLab
           state={state}
           userName={sample.person.fullName}
           goBack={() => backTo("plan")}
-          openReport={() => setStage("report")}
           onAnswered={(id, text) => void answer(id, text)}
           hangUp={hangUp}
           backToPlan={() => backTo("plan")}

@@ -16,12 +16,11 @@ export type Wishes = { slots: Slot[]; fallback: "check" | "earliest" };
 export type SamplePerson = { fullName: string; german: string; english: string; proxyChoice: Plan["proxyChoice"] };
 
 export const PRACTICE = "Praxis Klein";
-export const DEFAULT_NAME = "Sarah";
 const SARAH: SamplePerson = { fullName: "Sarah Malone", german: "Frau Malone", english: "Ms Malone", proxyChoice: "german" };
 
-// First names only: letters, spaces, hyphens and apostrophes.
+// First names only: letters, spaces, hyphens and apostrophes. Empty if nothing usable is left.
 export function cleanName(value: string): string {
-  return value.replace(/[^\p{L}\p{M}' -]/gu, "").replace(/\s+/g, " ").trim().slice(0, 24) || DEFAULT_NAME;
+  return value.replace(/[^\p{L}\p{M}' -]/gu, "").replace(/\s+/g, " ").trim().slice(0, 24);
 }
 
 const parse = (iso: string) => {
@@ -87,8 +86,8 @@ export function scriptedBriefing(wishes: Wishes): BriefingLine[] {
   return [
     { role: "doch", text: `Hi Sarah, I'm Doch. I'll call ${PRACTICE} to book your check-up. When are you free?` },
     { role: "you", text: `${list(wishes.slots.map((s) => english(s.date)), "or")}, between 9 and 12.` },
-    { role: "doch", text: "If both days are full, can I book a different day, or should I check with you first?" },
-    { role: "you", text: "Check with me first." },
+    { role: "doch", text: "If both mornings are full, is another day okay?" },
+    { role: "you", text: "No, check with me first." },
     { role: "doch", text: `So, a check-up at ${PRACTICE}, Tuesday or Wednesday morning. If those are full, I'll check with you before booking anything else. Ready?` },
     { role: "you", text: "Yes, go ahead." },
   ];
@@ -111,7 +110,7 @@ export function planInWords(wishes: Wishes): string {
 }
 
 export function visitor(name: string): SamplePerson {
-  const clean = cleanName(name);
+  const clean = cleanName(name) || "Sarah";
   return { fullName: clean, german: clean, english: clean, proxyChoice: "none" };
 }
 

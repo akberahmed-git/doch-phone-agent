@@ -62,7 +62,7 @@ export function SampleBriefing({
           </button>
         </p>
         <section className="voice-section">
-          <h2 className="voice-title">Tell Doch what it&apos;s about</h2>
+          <h2 className="voice-title">Let&apos;s book your check-up</h2>
           <div className={`voice-orb ${speaking ? "orb-mode-2" : last && !writing ? "orb-mode-0" : "orb-mode-1"}`} aria-hidden="true">
             <span />
             <span />

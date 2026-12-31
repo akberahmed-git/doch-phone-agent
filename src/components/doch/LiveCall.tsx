@@ -104,7 +104,6 @@ export function LiveCall({
   state,
   userName,
   goBack,
-  openReport,
   onAnswered,
   hangUp,
   backToPlan,
@@ -113,7 +112,6 @@ export function LiveCall({
   state: LiveCallState;
   userName: string;
   goBack: () => void;
-  openReport: () => void;
   onAnswered: (id: string, answer: string | null) => void;
   hangUp: () => Promise<string | null>;
   backToPlan: () => void;
@@ -234,11 +232,8 @@ export function LiveCall({
         <div className="live-ended-action">
           <PrimaryButton onClick={backToPlan}>Back to the plan</PrimaryButton>
         </div>
-      ) : ended ? (
-        <div className="live-ended-action">
-          <PrimaryButton onClick={openReport}>See what happened</PrimaryButton>
-        </div>
-      ) : (
+      ) : ended ? null : (
+        // Once the call has ended, the report opens by itself, so there is nothing to tap here.
         <EndCallButton hangUp={hangUp} />
       )}
       {question && <QuestionSheet key={question.id} question={question} userName={userName} onClose={(answer) => onAnswered(question.id, answer)} sample={sample} />}

@@ -8,9 +8,11 @@ import { useEffect, useRef, useState } from "react";
 import type { BriefingLine, Wishes } from "@/lib/sample-call";
 import { planInWords, PRACTICE } from "@/lib/sample-call";
 import { PrimaryButton, Shell } from "./ui";
+import { keepSoundOn, startVoice, stopMic, type VoiceStart } from "./voiceStart";
 
 type Phase = "connecting" | "live" | "writing" | "error";
 type Props = {
+  first: VoiceStart; // started by the tap that opened this screen
   name: string;
   current: Wishes | null; // set when they come back to change their plan
   done: boolean;
@@ -30,7 +32,7 @@ export function SampleVoice(props: Props) {
   );
 }
 
-function VoiceScreen({ name, current, done, onBriefed, otherWay, close }: Props) {
+function VoiceScreen({ first, name, current, done, onBriefed, otherWay, close }: Props) {
   const [phase, setPhase] = useState<Phase>("connecting");
   const [bubbles, setBubbles] = useState<BriefingLine[]>([]);
   const [error, setError] = useState("");
@@ -38,6 +40,8 @@ function VoiceScreen({ name, current, done, onBriefed, otherWay, close }: Props)
   const spoke = useRef(false);
   const heard = useRef(false);
   const gone = useRef(false);
+  const voice = useRef<VoiceStart>(first);
+  const stopSound = useRef<() => void>(() => undefined);
   const timers = useRef<number[]>([]);
   const scroller = useRef<HTMLElement>(null);
 
@@ -47,6 +51,10 @@ function VoiceScreen({ name, current, done, onBriefed, otherWay, close }: Props)
     setPhase("error");
   };
   const later = (ms: number, run: () => void) => timers.current.push(window.setTimeout(run, ms));
+  const quiet = () => {
+    stopSound.current();
+    stopMic(voice.current);
+  };
   const clearTimers = () => {
     timers.current.forEach((t) => window.clearTimeout(t));
     timers.current = [];
@@ -79,6 +87,7 @@ function VoiceScreen({ name, current, done, onBriefed, otherWay, close }: Props)
     },
     onDisconnect: (details) => {
       clearTimers();
+      quiet();
       if (gone.current) return;
       if (!heard.current) return fail("Doch can't talk right now. Try again in a minute.");
       if (!spoke.current) return fail("Doch didn't hear anything. Check your microphone and try again.");
@@ -88,7 +97,8 @@ function VoiceScreen({ name, current, done, onBriefed, otherWay, close }: Props)
     onError: (message) => console.error("[demo briefing]", message),
   });
 
-  async function start() {
+  async function start(using: VoiceStart) {
+    voice.current = using;
     clearTimers();
     gone.current = false;
     setError("");
@@ -98,17 +108,14 @@ function VoiceScreen({ name, current, done, onBriefed, otherWay, close }: Props)
     conversationId.current = null;
     setPhase("connecting");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // Only asking for permission here: ElevenLabs opens its own.
-      stream.getTracks().forEach((t) => t.stop());
+      // Stays on until the talk ends: switching it off and on again is what makes iPhones pause the sound.
+      await using.mic;
     } catch {
       return fail("Doch needs your microphone. Allow it in your browser and try again.");
     }
     if (gone.current) return;
     try {
-      const res = await fetch("/api/demo/session", { method: "POST" });
-      const data = (await res.json().catch(() => ({}))) as { signedUrl?: string; today?: string };
-      if (!res.ok || !data.signedUrl) throw new Error("no link");
+      const data = await using.link;
       if (gone.current) return;
       later(CONNECT_TIMEOUT_MS, () => {
         if (conversationId.current) return;
@@ -118,15 +125,20 @@ function VoiceScreen({ name, current, done, onBriefed, otherWay, close }: Props)
       conversation.startSession({
         signedUrl: data.signedUrl,
         connectionType: "websocket",
+        onConversationCreated: (created) => {
+          stopSound.current();
+          stopSound.current = keepSoundOn(created);
+        },
         dynamicVariables: {
           user_first_name: name,
           today: data.today ?? new Date().toDateString(),
-          opening: current ? "Sure, what would you like to change?" : `Hi ${name}, I'm Doch. I'll call ${PRACTICE} to book your check-up. When are you free?`,
+          opening: current ? `Sure, ${name}. What would you like to change?` : `Hi ${name}, I'm Doch. I'll call ${PRACTICE} to book your check-up. When are you free?`,
           current_plan: current ? planInWords(current) : "none",
         },
       });
     } catch {
       clearTimers();
+      quiet();
       fail("Doch can't talk right now. Try again in a minute.");
     }
   }
@@ -158,16 +170,19 @@ function VoiceScreen({ name, current, done, onBriefed, otherWay, close }: Props)
   // Starts once, straight from the tap on "Talk to Doch". Leaving the screen hangs up.
   const startRef = useRef(start);
   const endRef = useRef(() => conversation.endSession());
+  const quietRef = useRef(quiet);
   useEffect(() => {
     endRef.current = () => conversation.endSession();
   });
   useEffect(() => {
-    const timer = window.setTimeout(() => void startRef.current(), 0);
+    const hush = quietRef.current;
+    const timer = window.setTimeout(() => void startRef.current(voice.current), 0);
     return () => {
       window.clearTimeout(timer);
       gone.current = true;
       clearTimers();
       endRef.current();
+      hush();
     };
   }, []);
 
@@ -193,7 +208,7 @@ function VoiceScreen({ name, current, done, onBriefed, otherWay, close }: Props)
           </button>
         </p>
         <section className="voice-section">
-          <h2 className="voice-title">{current ? "Tell Doch what to change" : "Tell Doch when you're free"}</h2>
+          <h2 className="voice-title">{current ? "Let's tweak your plan" : "Let's book your check-up"}</h2>
           <div className={`voice-orb ${phase === "error" ? "idle" : phase === "live" ? (speaking ? "orb-mode-2" : "orb-mode-0") : "orb-mode-1"}`} aria-hidden="true">
             <span />
             <span />
@@ -224,7 +239,7 @@ function VoiceScreen({ name, current, done, onBriefed, otherWay, close }: Props)
               <p className="action-error" role="alert">
                 {error}
               </p>
-              <PrimaryButton onClick={() => void start()}>Try again</PrimaryButton>
+              <PrimaryButton onClick={() => void start(startVoice())}>Try again</PrimaryButton>
               <button className="text-link" type="button" onClick={otherWay.go}>
                 {otherWay.label}
               </button>

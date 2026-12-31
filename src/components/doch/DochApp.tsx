@@ -501,10 +501,6 @@ export default function DochApp() {
               state={call}
               userName={profile.fullName}
               goBack={() => setScreen("calls")}
-              openReport={() => {
-                setReportCallId(String(call.startedAt));
-                setScreen("report");
-              }}
               onAnswered={markAnswered}
               hangUp={hangUp}
               backToPlan={() => {

@@ -41,7 +41,7 @@ The call script is built from the visitor's times in `src/lib/sample-call.ts` an
 - He's a designer, first Claude Code project. Explain what you changed in plain words.
 - Small commits, one change each. Show him the exact git commands.
 - No em dashes in UI copy or docs. Natural, human tone.
-- Never ask "should I take the earliest?" It sounds like the earliest on the days they gave (Bisma's test, 31 Dec 2026). Ask if a different day is fine, and keep the time of day.
+- Never ask "should I take the earliest?" It sounds like the earliest on the days they gave (Bisma's test, 31 Dec 2026). Ask one yes or no question ("If Monday's full, is another day okay?"), never two in one ("... or should I check with you first?"), because people answer that with "yes" (Akber's test, same day). Keep the time of day.
 - Leave any metric empty until it's measured.
 
 ## Commands
