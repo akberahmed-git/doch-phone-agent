@@ -6,11 +6,18 @@
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useEffect, useRef, useState } from "react";
 import type { BriefingLine, Wishes } from "@/lib/sample-call";
-import { PRACTICE } from "@/lib/sample-call";
+import { planInWords, PRACTICE } from "@/lib/sample-call";
 import { PrimaryButton, Shell } from "./ui";
 
 type Phase = "connecting" | "live" | "writing" | "error";
-type Props = { name: string; done: boolean; onBriefed: (wishes: Wishes) => void; watch: () => void; close: () => void };
+type Props = {
+  name: string;
+  current: Wishes | null; // set when they come back to change their plan
+  done: boolean;
+  onBriefed: (wishes: Wishes) => void;
+  otherWay: { label: string; go: () => void }; // offered when talking doesn't work
+  close: () => void;
+};
 
 const CONNECT_TIMEOUT_MS = 20_000;
 const SILENT_START_MS = 10_000;
@@ -23,15 +30,7 @@ export function SampleVoice(props: Props) {
   );
 }
 
-// An example answer to Doch's latest question, for people who don't know what to say.
-function hintFor(question: string): string {
-  if (/earliest|check with you/i.test(question)) return "“Check with me first” or “Take the earliest”";
-  if (/ready|go ahead|sound (right|good)/i.test(question)) return "“Yes, go ahead”";
-  if (/morning or/i.test(question)) return "“Morning”";
-  return "“Tuesday or Wednesday morning”";
-}
-
-function VoiceScreen({ name, done, onBriefed, watch, close }: Props) {
+function VoiceScreen({ name, current, done, onBriefed, otherWay, close }: Props) {
   const [phase, setPhase] = useState<Phase>("connecting");
   const [bubbles, setBubbles] = useState<BriefingLine[]>([]);
   const [error, setError] = useState("");
@@ -81,9 +80,9 @@ function VoiceScreen({ name, done, onBriefed, watch, close }: Props) {
     onDisconnect: (details) => {
       clearTimers();
       if (gone.current) return;
-      if (!heard.current) return fail("Doch can't talk right now. You can watch the sample instead.");
+      if (!heard.current) return fail("Doch can't talk right now. Try again in a minute.");
       if (!spoke.current) return fail("Doch didn't hear anything. Check your microphone and try again.");
-      if (details.reason === "error") return fail("The connection dropped. Try again, or watch the sample.");
+      if (details.reason === "error") return fail("The connection dropped. Try again.");
       if (conversationId.current) void collect(conversationId.current);
     },
     onError: (message) => console.error("[demo briefing]", message),
@@ -103,7 +102,7 @@ function VoiceScreen({ name, done, onBriefed, watch, close }: Props) {
       // Only asking for permission here: ElevenLabs opens its own.
       stream.getTracks().forEach((t) => t.stop());
     } catch {
-      return fail("Doch needs your microphone. Allow it in your browser and try again, or watch the sample.");
+      return fail("Doch needs your microphone. Allow it in your browser and try again.");
     }
     if (gone.current) return;
     try {
@@ -114,16 +113,21 @@ function VoiceScreen({ name, done, onBriefed, watch, close }: Props) {
       later(CONNECT_TIMEOUT_MS, () => {
         if (conversationId.current) return;
         conversation.endSession();
-        fail("Doch couldn't connect. Try again, or watch the sample.");
+        fail("Doch couldn't connect. Try again.");
       });
       conversation.startSession({
         signedUrl: data.signedUrl,
         connectionType: "websocket",
-        dynamicVariables: { user_first_name: name, today: data.today ?? new Date().toDateString() },
+        dynamicVariables: {
+          user_first_name: name,
+          today: data.today ?? new Date().toDateString(),
+          opening: current ? "Sure, what would you like to change?" : `Hi ${name}, I'm Doch. I'll call ${PRACTICE} to book your check-up. When are you free?`,
+          current_plan: current ? planInWords(current) : "none",
+        },
       });
     } catch {
       clearTimers();
-      fail("Doch can't talk right now. You can watch the sample instead.");
+      fail("Doch can't talk right now. Try again in a minute.");
     }
   }
 
@@ -134,7 +138,11 @@ function VoiceScreen({ name, done, onBriefed, watch, close }: Props) {
       await new Promise((r) => setTimeout(r, attempt === 0 ? 1200 : 1800));
       if (gone.current) return;
       try {
-        const res = await fetch(`/api/demo/plan?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+        const res = await fetch("/api/demo/plan", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id, current }),
+        });
         const data = (await res.json().catch(() => ({}))) as { status?: string; wishes?: Wishes };
         if (gone.current) return;
         if (data.status === "done" && data.wishes) return onBriefed(data.wishes);
@@ -144,7 +152,7 @@ function VoiceScreen({ name, done, onBriefed, watch, close }: Props) {
         // keep trying
       }
     }
-    fail("Doch couldn't write up the plan. Try again, or watch the sample.");
+    fail("Doch couldn't write up the plan. Try again.");
   }
 
   // Starts once, straight from the tap on "Talk to Doch". Leaving the screen hangs up.
@@ -170,8 +178,6 @@ function VoiceScreen({ name, done, onBriefed, watch, close }: Props) {
   }, [bubbles.length, phase]);
 
   const speaking = conversation.isSpeaking;
-  const listening = phase === "live" && !speaking && bubbles.length > 0;
-  const lastQuestion = [...bubbles].reverse().find((b) => b.role === "doch")?.text ?? "";
   const label =
     phase === "connecting" ? "Connecting…" : phase === "error" ? "Not connected" : phase === "writing" ? "Writing up the plan…" : speaking || bubbles.length === 0 ? "Doch is speaking" : "Your turn, Doch is listening";
 
@@ -187,7 +193,7 @@ function VoiceScreen({ name, done, onBriefed, watch, close }: Props) {
           </button>
         </p>
         <section className="voice-section">
-          <h2 className="voice-title">Tell Doch when you&apos;re free</h2>
+          <h2 className="voice-title">{current ? "Tell Doch what to change" : "Tell Doch when you're free"}</h2>
           <div className={`voice-orb ${phase === "error" ? "idle" : phase === "live" ? (speaking ? "orb-mode-2" : "orb-mode-0") : "orb-mode-1"}`} aria-hidden="true">
             <span />
             <span />
@@ -219,8 +225,8 @@ function VoiceScreen({ name, done, onBriefed, watch, close }: Props) {
                 {error}
               </p>
               <PrimaryButton onClick={() => void start()}>Try again</PrimaryButton>
-              <button className="text-link" type="button" onClick={watch}>
-                Watch the sample
+              <button className="text-link" type="button" onClick={otherWay.go}>
+                {otherWay.label}
               </button>
             </div>
           )}
@@ -228,7 +234,6 @@ function VoiceScreen({ name, done, onBriefed, watch, close }: Props) {
       </main>
       {phase === "live" && !done && (
         <div className="brief-exit sample-skip">
-          {listening && <p className="sample-hint">Try: {hintFor(lastQuestion)}</p>}
           <button className="text-link" type="button" onClick={() => conversation.endSession()}>
             End briefing
           </button>

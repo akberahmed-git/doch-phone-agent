@@ -271,7 +271,7 @@ export function useLiveCall() {
               plan.ifNotPossible === "earliest" && plan.times
                 ? plan.personal
                   ? `${plan.times}. If they suggest something different, that's fine too.`
-                  : `${plan.times}. If they can't do these times, the earliest slot they offer is fine (Monday to Friday, 8:00 to 18:00).`
+                  : `${plan.times}. If they can't do these times, another day is fine too, but only at a similar time of day (Monday to Friday, 8:00 to 18:00). For a different time of day, ask the user first.`
                 : plan.times,
             secrets: plan.secrets,
             proxyReason: proxyReasonFor(plan, userName),

@@ -477,7 +477,7 @@ export function PlanSheet({
   onCall,
   onEdit,
   callBusy,
-  sample = false,
+  sample,
 }: {
   plan: Plan;
   userName: string;
@@ -485,7 +485,8 @@ export function PlanSheet({
   onCall: () => void;
   onEdit?: (showErrors: boolean) => void;
   callBusy: boolean;
-  sample?: boolean; // the scripted sample call: the plan is fixed and nobody is dialled
+  // The sample call: nobody is dialled. The visitor can tap the fallback, or change the rest by talking.
+  sample?: { setFallback: (value: Plan["ifNotPossible"]) => void; change?: () => void };
 }) {
   const [busyNote, setBusyNote] = useState(false);
   const errors = planErrors(plan);
@@ -537,12 +538,31 @@ export function PlanSheet({
                 <p>
                   <span>Can agree to</span>
                   <strong className={plan.times ? "" : "missing"}>{plan.times || "Nothing, Doch will check with you"}</strong>
-                  {plan.times && <small className="why-note">Only the times you gave. Anything else, Doch asks you first.</small>}
+                  {!sample && plan.times && plan.ifNotPossible !== "earliest" && <small className="why-note">Only the times you gave. Anything else, Doch asks you first.</small>}
                 </p>
-                <p>
-                  <span>If they can&apos;t do your times</span>
-                  <strong>{plan.ifNotPossible === "earliest" ? "Doch takes the earliest they offer" : "Doch checks with you first"}</strong>
-                </p>
+                {sample ? (
+                  <div className="fallback-row" role="radiogroup" aria-label="If those times are full">
+                    <span>If those times are full</span>
+                    <div>
+                      {(
+                        [
+                          ["check", "Check with me"],
+                          ["earliest", "Book another day"],
+                        ] as const
+                      ).map(([value, text]) => (
+                        <button type="button" role="radio" aria-checked={plan.ifNotPossible === value} onClick={() => sample.setFallback(value)} key={value}>
+                          {text}
+                        </button>
+                      ))}
+                    </div>
+                    <small>{plan.ifNotPossible === "earliest" ? "Doch can book a different day, at the same time of day." : "Doch asks you before booking anything else."}</small>
+                  </div>
+                ) : (
+                  <p>
+                    <span>If those times are full</span>
+                    <strong>{plan.ifNotPossible !== "earliest" ? "Doch checks with you first" : plan.personal ? "Doch can agree to something else" : "Doch can book another day, at a similar time of day"}</strong>
+                  </p>
+                )}
               </>
             )}
             <p>
@@ -583,7 +603,14 @@ export function PlanSheet({
           )}
           <PrimaryButton onClick={makeTheCall}>{sample ? "Start the sample call" : "Make the call"}</PrimaryButton>
           {sample ? (
-            <p className="supporting sample-note">It&apos;s a simulation. Nobody gets called.</p>
+            <>
+              {sample.change && (
+                <button className="text-link" type="button" onClick={sample.change}>
+                  Change something with Doch
+                </button>
+              )}
+              <p className="supporting sample-note">It&apos;s a simulation. Nobody gets called.</p>
+            </>
           ) : (
             <button className="text-link" type="button" onClick={() => onEdit?.(false)}>
               Change something
@@ -659,12 +686,12 @@ export function EditPlanSheet({ plan, who, close, save, showErrors }: { plan: Pl
           <TextField label="What Doch may share (optional)" value={draft.facts} onChange={set("facts")} multiline placeholder="Name, address: …, email: …" hint="Empty means only your name." />
           <TextField label="Times you can do (optional)" value={draft.times} onChange={set("times")} placeholder="Weekday mornings 8 to 12" hint="Empty means Doch checks any time with you." />
           <TextField label="Doch won't mention (optional)" value={draft.secrets} onChange={set("secrets")} placeholder="The surprise" hint="Doch never says or hints at this on the call." />
-          <div className="field choice-field" role="radiogroup" aria-label="If they can't do your times">
-            <span className="field-label">If they can&apos;t do your times</span>
+          <div className="field choice-field" role="radiogroup" aria-label="If those times are full">
+            <span className="field-label">If those times are full</span>
             {(
               [
                 ["check", "Check with me first"],
-                ["earliest", "Take the earliest they offer"],
+                ["earliest", draft.personal ? "Agree to something else" : "Book another day, at a similar time of day"],
               ] as const
             ).map(([value, text]) => (
               <label className="radio-row" key={value}>

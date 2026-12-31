@@ -10,6 +10,7 @@ export type ScriptLine = { speaker: "business" | "doch"; german: string; english
 export type BriefingLine = { role: "doch" | "you"; text: string };
 // What the visitor told Doch: when they're free, and what to do if that doesn't work.
 export type Slot = { date: string; from: string; to: string }; // YYYY-MM-DD, HH:MM, HH:MM
+// fallback "earliest": another day is fine too, at the same time of day. Never a different time of day.
 export type Wishes = { slots: Slot[]; fallback: "check" | "earliest" };
 // german and english: how Doch names them. Never guesses Frau or Herr.
 export type SamplePerson = { fullName: string; german: string; english: string; proxyChoice: Plan["proxyChoice"] };
@@ -86,11 +87,16 @@ export function scriptedBriefing(wishes: Wishes): BriefingLine[] {
   return [
     { role: "doch", text: `Hi Sarah, I'm Doch. I'll call ${PRACTICE} to book your check-up. When are you free?` },
     { role: "you", text: `${list(wishes.slots.map((s) => english(s.date)), "or")}, between 9 and 12.` },
-    { role: "doch", text: "If they can't do that, should I take the earliest they offer, or check with you first?" },
+    { role: "doch", text: "If both days are full, can I book a different day, or should I check with you first?" },
     { role: "you", text: "Check with me first." },
-    { role: "doch", text: `So, a check-up at ${PRACTICE}, Tuesday or Wednesday morning, and I'll check with you if they can't do that. Ready?` },
+    { role: "doch", text: `So, a check-up at ${PRACTICE}, Tuesday or Wednesday morning. If those are full, I'll check with you before booking anything else. Ready?` },
     { role: "you", text: "Yes, go ahead." },
   ];
+}
+
+// What the visitor's plan says so far, for Doch when they come back to change something.
+export function planInWords(wishes: Wishes): string {
+  return `free ${timesLabel(wishes.slots)}; if those are full: ${wishes.fallback === "earliest" ? "a different day is fine, at the same time of day" : "check with them first"}`;
 }
 
 export function visitor(name: string): SamplePerson {
@@ -107,7 +113,14 @@ export function makeSample(wishes: Wishes, who: SamplePerson = SARAH) {
   // What the practice offers: always a day the visitor didn't name, so it's always outside the plan.
   let offer = addDays(lastDay, 1);
   while (isClosed(offer) || listed.has(offer)) offer = addDays(offer, 1);
-  const offerTime = allSame && partOf(slots[0]) === "afternoon" ? "8:30" : "14:30";
+  // If another day is fine, they offer the time of day the visitor asked for, so Doch may accept it.
+  // Otherwise it can be any time, because Doch asks first.
+  const similar = () => {
+    const [hh, mm] = slots[0].from.split(":").map(Number);
+    const half = `${String(hh + Math.floor((mm + 30) / 60)).padStart(2, "0")}:${String((mm + 30) % 60).padStart(2, "0")}`;
+    return clock(half < slots[0].to ? half : slots[0].from);
+  };
+  const offerTime = wishes.fallback === "earliest" ? similar() : allSame && partOf(slots[0]) === "afternoon" ? "8:30" : "14:30";
   // The next time that does fit: the first day they named, in a later week.
   let next = addDays(slots[0].date, 7);
   while (next <= offer || isClosed(next)) next = addDays(next, 7);
@@ -212,9 +225,9 @@ export function makeSample(wishes: Wishes, who: SamplePerson = SARAH) {
     stopped,
   });
 
-  // "Take the earliest": Doch accepts the time by itself, and only asks about something the plan doesn't cover.
+  // Another day is fine: Doch accepts the time by itself, and only asks about something the plan doesn't cover.
   if (wishes.fallback === "earliest") {
-    const chose = { what: `Agreed to ${short(offer)}, ${offerTime}`, why: "You told Doch to take the earliest they offer." };
+    const chose = { what: `Agreed to ${short(offer)}, ${offerTime}`, why: `Your days were full, and you said a different day was fine.${partOf(slots[0]) === "day" ? "" : ` It's still ${PART_EN[partOf(slots[0])]}, like you asked.`}` };
     const doctor = (name: string, de: string): Ending => ({
       option: name,
       lines: [
@@ -238,7 +251,7 @@ export function makeSample(wishes: Wishes, who: SamplePerson = SARAH) {
         hold,
       ],
       {
-        questionEn: `Doch took ${short(offer)} at ${offerTime}. Do you want to see Dr Klein or Dr Wolf?`,
+        questionEn: `Your days were full, so Doch took ${short(offer)} at ${offerTime}. Do you want to see Dr Klein or Dr Wolf?`,
         questionDe: "Lieber bei Dr. Klein oder bei Dr. Wolf?",
         why: "It isn't in your plan.",
       },

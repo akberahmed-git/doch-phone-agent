@@ -25,9 +25,13 @@ const QUESTION_ID = "sample-question";
 // The same window as a real call (ANSWER_WINDOW_MS in lib/proof/questions.ts).
 const ANSWER_MS = 25_000;
 
-// Long enough to read the English line before the next one comes.
-const speakingMs = (l: ScriptLine) => 500 + l.german.length * 8;
-const readingMs = (l: ScriptLine) => 700 + l.english.length * 24;
+// Calm enough to read the English and glance at the German. Slower than reading speed, faster than
+// real speech, because there is no sound to fill the time.
+const speakingMs = (l: ScriptLine) => 900 + l.german.length * 14;
+const readingMs = (l: ScriptLine) => 1200 + l.english.length * 33;
+// "One moment please" gets a breath before Doch asks, and the answer another before the call goes on.
+const BEFORE_QUESTION_MS = 1200;
+const AFTER_ANSWER_MS = 1500;
 
 export function useSampleCall(sample: Sample) {
   const [state, setState] = useState<LiveCallState>(idle);
@@ -84,6 +88,8 @@ export function useSampleCall(sample: Sample) {
     if (run.current !== mine) return;
     setState((s) => ({ ...s, phase: "live", answeredAt: Date.now() }));
     if (!(await play(mine, sample.opening, "opening"))) return;
+    await wait(BEFORE_QUESTION_MS);
+    if (run.current !== mine) return;
     setState((s) => ({
       ...s,
       activeQuestionId: QUESTION_ID,
@@ -102,7 +108,7 @@ export function useSampleCall(sample: Sample) {
         activeQuestionId: null,
         timeline: s.timeline.map((i) => (i.kind === "question" && i.id === id ? { ...i, state: text ? "answered" : "timeout", answer: text } : i)),
       }));
-      await wait(900);
+      await wait(AFTER_ANSWER_MS);
       if (run.current !== mine) return;
       if (await play(mine, ending.lines, "ending")) end("completed", ending.summary);
     },

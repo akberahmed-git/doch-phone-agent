@@ -27,7 +27,7 @@ Solo portfolio project by Akber. Hard stop Sun 1 Nov 2026. Keep scope tight.
 "Try a sample call" on the welcome and empty Calls screens. The practice (Praxis Klein) is made up, the call is always simulated and nobody is dialled. Two ways in:
 - **Talk to Doch:** the visitor speaks with the "Doch EN Demo" agent in ElevenLabs, a copy of Doch EN that only books a check-up. `/api/demo/session` gives a signed link, `/api/demo/plan` reads the transcript and returns the days and times. Limits are set in ElevenLabs on that agent: 20 a day, 3 minutes each, no audio stored, transcripts deleted after 1 day.
 - **Watch a sample:** a scripted briefing (Sarah Malone). Also the fallback when talking isn't possible.
-The call script is built from the visitor's times in `src/lib/sample-call.ts` and played by `src/components/doch/useSampleCall.ts`, so Doch only agrees to what the plan or their answer allows. Never guess Frau or Herr for a visitor. Real calls still always need a verified number. Links: `/?sample` opens on the welcome (the case study embed), `/?call` starts a real call.
+The call script is built from the visitor's times in `src/lib/sample-call.ts` and played by `src/components/doch/useSampleCall.ts`, so Doch only agrees to what the plan or their answer allows. Never guess Frau or Herr for a visitor. On the plan, visitors can tap what happens if their times are full, or tap "Change something with Doch" to talk again. Real calls still always need a verified number. Links: `/?sample` opens on the welcome (the case study embed), `/?call` starts a real call.
 
 ## Rules
 - Never put the Twilio Account SID, Auth Token or any API key in code, commits, logs or this file. Secrets live in `.env.local` and in Vercel env vars only.
@@ -41,6 +41,7 @@ The call script is built from the visitor's times in `src/lib/sample-call.ts` an
 - He's a designer, first Claude Code project. Explain what you changed in plain words.
 - Small commits, one change each. Show him the exact git commands.
 - No em dashes in UI copy or docs. Natural, human tone.
+- Never ask "should I take the earliest?" It sounds like the earliest on the days they gave (Bisma's test, 31 Dec 2026). Ask if a different day is fine, and keep the time of day.
 - Leave any metric empty until it's measured.
 
 ## Commands

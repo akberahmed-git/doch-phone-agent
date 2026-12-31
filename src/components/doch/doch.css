@@ -695,5 +695,13 @@
 .sample-start-actions .text-link { margin-top: 8px; }
 .sample-start-actions .supporting { margin-top: 10px; }
 .sample-voice-error { margin-top: 20px; display: grid; justify-items: center; gap: 10px; text-align: center; }
-.sample-hint { width: fit-content; max-width: 100%; margin: 0 auto 10px; padding: 8px 14px; border-radius: 14px; background: var(--their-soft); color: var(--their-strong); font-size: 15px; line-height: 20px; }
-.brief-scroll.sample-briefing:has(+ .brief-exit .sample-hint) { padding-bottom: 136px !important; }
+/* Sample plan: the one choice that's quicker to tap than to say */
+.fallback-row { padding: 14px 16px; border-top: .5px solid var(--line); }
+.fallback-row > span { display: block; color: var(--ink-soft); font-size: 15px; line-height: 20px; }
+.fallback-row > div { margin-top: 8px; padding: 3px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; border-radius: 14px; background: var(--tint); }
+.fallback-row button { min-height: 44px; padding: 8px; border: 0; border-radius: 11px; background: transparent; color: var(--ink-soft); font-size: 15px; line-height: 20px; font-weight: 600; }
+.fallback-row button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(31 27 23 / 18%); }
+.fallback-row > small { display: block; margin-top: 8px; color: var(--muted); font-size: 13px; line-height: 18px; }
+.fallback-row + p { border-top: .5px solid var(--line); }
+/* The note under the times spans the row instead of the narrow label column. */
+.detail-list p > .why-note { grid-column: 1 / -1; }

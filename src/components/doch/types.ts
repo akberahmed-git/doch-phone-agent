@@ -22,7 +22,7 @@ export type Plan = {
   // The user picks their default once in setup (About you); each plan starts from it.
   proxyChoice: "" | "none" | "german" | "busy" | "other";
   proxyOther: string;
-  ifNotPossible: "check" | "earliest"; // if the business can't do the user's times
+  ifNotPossible: "check" | "earliest"; // if those times are full. "earliest": another day is fine, at a similar time of day
 };
 
 export type Address = { street: string; part: string; floor: string; postcode: string; city: string };

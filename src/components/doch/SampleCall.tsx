@@ -4,8 +4,8 @@
 // The visitor either talks to Doch or watches a scripted briefing. The call itself is always
 // simulated: nobody is dialled, and nothing is saved in the app.
 
-import { useEffect, useState } from "react";
-import { cleanName, DEFAULT_NAME, defaultWishes, makeSample, PRACTICE, scriptedBriefing, visitor } from "@/lib/sample-call";
+import { useEffect, useMemo, useState } from "react";
+import { cleanName, DEFAULT_NAME, defaultWishes, makeSample, PRACTICE, scriptedBriefing, visitor, type Wishes } from "@/lib/sample-call";
 import { LiveCall } from "./LiveCall";
 import { SampleBriefing } from "./SampleBriefing";
 import { SampleVoice } from "./SampleVoice";
@@ -17,12 +17,15 @@ import { useSampleCall } from "./useSampleCall";
 export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLabel: string; close: () => void; makeRealCall: () => void }) {
   const [scripted] = useState(() => {
     const wishes = defaultWishes();
-    return { sample: makeSample(wishes), briefing: scriptedBriefing(wishes) };
+    return { wishes, briefing: scriptedBriefing(wishes) };
   });
-  const [sample, setSample] = useState(scripted.sample);
+  const [wishes, setWishes] = useState<Wishes>(scripted.wishes);
   const [name, setName] = useState(DEFAULT_NAME);
   const [mode, setMode] = useState<"watch" | "talk">("talk");
+  // Goes up each time they come back to change the plan, so Doch starts a fresh conversation.
+  const [changes, setChanges] = useState(0);
   const [stage, setStage] = useState<"start" | "briefing" | "plan" | "live" | "report">("start");
+  const sample = useMemo(() => (mode === "talk" ? makeSample(wishes, visitor(name)) : makeSample(wishes)), [mode, name, wishes]);
   const { state, summary, start, answer, hangUp, stop } = useSampleCall(sample);
   const ended = state.phase === "ended";
 
@@ -38,7 +41,7 @@ export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLab
     setStage(next);
   }
   function watch() {
-    setSample(scripted.sample);
+    setWishes(scripted.wishes);
     setMode("watch");
     setStage("briefing");
   }
@@ -71,6 +74,7 @@ export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLab
                 e.preventDefault();
                 setName(cleanName(name));
                 setMode("talk");
+                setChanges(0);
                 setStage("briefing");
               }}
             >
@@ -99,14 +103,16 @@ export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLab
             <SampleBriefing business={PRACTICE} lines={scripted.briefing} done={stage === "plan"} onDone={() => setStage("plan")} close={close} />
           ) : (
             <SampleVoice
+              key={changes}
               name={name}
+              current={changes > 0 ? wishes : null}
               done={stage === "plan"}
-              onBriefed={(wishes) => {
-                setSample(makeSample(wishes, visitor(name)));
+              onBriefed={(next) => {
+                setWishes(next);
                 setStage("plan");
               }}
-              watch={watch}
-              close={() => setStage("start")}
+              otherWay={changes > 0 ? { label: "Keep the plan as it is", go: () => setStage("plan") } : { label: "Watch the sample", go: watch }}
+              close={() => setStage(changes > 0 ? "plan" : "start")}
             />
           )}
         </div>
@@ -121,7 +127,19 @@ export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLab
             void start();
           }}
           callBusy={false}
-          sample
+          sample={{
+            // One tap for the one choice that's quicker to tap than to say.
+            setFallback: (fallback) => setWishes((w) => ({ ...w, fallback })),
+            // Everything else by talking to Doch again, the way the plan was made.
+            ...(mode === "talk"
+              ? {
+                  change: () => {
+                    setChanges((n) => n + 1);
+                    setStage("briefing");
+                  },
+                }
+              : {}),
+          }}
         />
       )}
       {stage === "live" && (

@@ -27,7 +27,7 @@ export type SummaryInput = {
   callType?: string; // "appointment", "information", "other" or empty
   allowedFacts: string;
   times?: string;
-  // What Doch does if none of the times work: "earliest" takes the earliest, otherwise it checks with the user.
+  // What Doch does if none of the times work: "earliest" books another day at a similar time of day, otherwise it checks with the user.
   fallback?: string;
   secrets?: string; // what Doch must never mention
   today: string;
@@ -53,7 +53,7 @@ Doch opens every call by saying it is an AI assistant and asking if it may recor
 "declined-recording" if they only refused the recording; "no-outcome" if they agreed to the recording but the call ended before
 anything was agreed or answered; "reached" for everything else. Never give a reason for a hang-up or a refusal that they didn't say.
 Decisions: list each choice Doch made on its own during the call, with why. For example: turning down or not agreeing to a time,
-not sharing a detail, not booking on an information call, taking the earliest slot, switching to English, ending the call.
+not sharing a detail, not booking on an information call, booking another day, switching to English, ending the call.
 Questions Doch asked the user are already shown to them with their own reason, so never list asking the user as a decision. The why must point to something real: the user's plan (their times, the call type, the details they cleared,
 what not to mention, what to do if no time works), an answer the user gave during the call, or what the business said.
 Write "what" as a few words in the past tense ("Said no to Tue 14:30") and "why" as one short sentence ("It's outside the times you gave.").
@@ -125,7 +125,7 @@ The goal: ${input.goal || "not given"}
 Call type: ${input.callType || "not given"}
 Details Doch was allowed to share: ${input.allowedFacts || "only the name"}
 Times the user said work before the call: ${input.times || "not given"}
-If none of those times work: ${input.fallback === "earliest" ? "take the earliest they offer" : "check with the user first"}
+If none of those times work: ${input.fallback === "earliest" ? "another day at a similar time of day is fine" : "check with the user first"}
 Never mention: ${input.secrets || "nothing listed"}
 Questions Doch asked the user during the call:
 ${answers}
