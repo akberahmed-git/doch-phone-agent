@@ -357,6 +357,10 @@ export function Calls({
   openCall,
   openSample,
   retry,
+  waiting = [],
+  from = null,
+  openWaiting,
+  removeWaiting,
 }: {
   navigate: (screen: MainScreen) => void;
   live: { name: string; seconds: number; needsYou: boolean } | null;
@@ -366,6 +370,11 @@ export function Calls({
   openCall: (id: string) => void;
   openSample: (kind: SampleReportKind) => void;
   retry?: (call: FinishedCall | null) => void;
+  // Plans made while Doch couldn't call. from: when it can, or null if that's now.
+  waiting?: Plan[];
+  from?: string | null;
+  openWaiting?: (plan: Plan) => void;
+  removeWaiting?: (plan: Plan) => void;
 }) {
   const populated = showSamples || calls.length > 0;
   // Appointments Doch booked that haven't happened yet, soonest first.
@@ -391,6 +400,28 @@ export function Calls({
             <Icon name="chevron" />
           </button>
         )}
+        {waiting.length > 0 && (
+          <>
+            <p className="section-label">PLANS WAITING</p>
+            <section className="list-section">
+              {waiting.map((p) => (
+                <div className="call-row" key={`${p.contactName}-${p.goal}`}>
+                  <button className="row-main" type="button" onClick={() => openWaiting?.(p)}>
+                    <span className="row-copy">
+                      <strong>{p.contactName}</strong>
+                      <small>{from === "later" ? "Doch can't call right now" : from ? `You can call from ${from}` : "Ready. Open the plan to call"}</small>
+                    </span>
+                  </button>
+                  <button className="text-link row-action" type="button" onClick={() => removeWaiting?.(p)} aria-label={`Remove the plan for ${p.contactName}`}>
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </section>
+            <p className="footer-copy waiting-note">Doch won&apos;t call on its own. Open the plan and tap Make the call.</p>
+          </>
+        )}
+        {waiting.length > 0 && upcoming.length === 0 && populated && <p className="section-label">RECENT CALLS</p>}
         {upcoming.length > 0 && (
           <>
             <p className="section-label">UPCOMING</p>
@@ -410,7 +441,7 @@ export function Calls({
             <p className="section-label">RECENT CALLS</p>
           </>
         )}
-        {!populated && !live ? (
+        {!populated && !live && waiting.length === 0 ? (
           <div className="calls-empty">
             <h2>No calls yet</h2>
             <p>Tell Doch who to call and what it&apos;s about. It makes the call in German and tells you what was agreed.</p>
@@ -476,6 +507,9 @@ export function PlanSheet({
   onCall,
   onEdit,
   callBusy,
+  from,
+  noCallsLeft = false,
+  onKeep,
   sample,
 }: {
   plan: Plan;
@@ -484,6 +518,10 @@ export function PlanSheet({
   onCall: () => void;
   onEdit?: (showErrors: boolean) => void;
   callBusy: boolean;
+  // Set when Doch can't call right now, e.g. "Mon 4 Jan at 8:00". The plan is kept on Calls instead.
+  from?: string | null;
+  noCallsLeft?: boolean;
+  onKeep?: () => void;
   // The sample call: nobody is dialled. The visitor can tap the fallback, or change the rest by talking.
   sample?: { setFallback: (value: Plan["ifNotPossible"]) => void; change?: () => void };
 }) {
@@ -500,7 +538,8 @@ export function PlanSheet({
       onEdit?.(true);
       return;
     }
-    onCall();
+    if (from && onKeep) onKeep();
+    else onCall();
   }
   return (
     <div className="overlay">
@@ -509,6 +548,12 @@ export function PlanSheet({
         <div className="grabber" />
         <h2>Here&apos;s the plan</h2>
         <div className="sheet-scroll">
+          {(noCallsLeft || from) && (
+            <div className="call-notice" role="status">
+              <strong>{noCallsLeft ? "You've used your test calls" : from === "later" ? "Doch can't call right now" : `Doch can call from ${from}`}</strong>
+              <p>{noCallsLeft ? "Thanks for trying Doch!" : "Keep this plan and it waits on Calls until then."}</p>
+            </div>
+          )}
           <p className="section-label">THE CALL</p>
           <div className="list-section detail-list">
             <p>
@@ -591,7 +636,7 @@ export function PlanSheet({
           <div className="list-section setting-list">
             <ToggleRow label="Details" note={plan.facts || "Nothing beyond your name"} locked />
             <ToggleRow label="Mobile number" note="Shown as caller ID" locked />
-            <p className="full-note">Never shared: date of birth, insurance or bank details.</p>
+            <p className="full-note">Never shared: date of birth, insurance number or bank details.</p>
           </div>
           <p className="sheet-note">If they ask for anything else, Doch pauses and asks you, and tells you why. After the call, the report explains each choice it made.</p>
         </div>
@@ -601,7 +646,7 @@ export function PlanSheet({
               A call is already running. Wait for it to end first.
             </p>
           )}
-          <PrimaryButton onClick={makeTheCall}>{sample ? "Start the sample call" : "Make the call"}</PrimaryButton>
+          <PrimaryButton onClick={makeTheCall} disabled={noCallsLeft}>{sample ? "Start the sample call" : from ? "Keep for later" : "Make the call"}</PrimaryButton>
           {sample ? (
             <>
               {sample.change && (
@@ -1200,7 +1245,7 @@ export const sampleContacts: ContactInfo[] = [
   { name: "Saal Digital", phone: "+498966056700", group: "Other", connection: "Customer", german: "Saal Digital", sample: true },
 ];
 
-export function Contacts({ contacts, navigate, openAdd, openDetail }: { contacts: ContactInfo[]; navigate: (screen: MainScreen) => void; openAdd: () => void; openDetail: (contact: ContactInfo) => void }) {
+export function Contacts({ contacts, lastCalls, navigate, openAdd, openDetail }: { contacts: ContactInfo[]; lastCalls: Record<string, number>; navigate: (screen: MainScreen) => void; openAdd: () => void; openDetail: (contact: ContactInfo) => void }) {
   return (
     <Shell current="contacts" navigate={navigate}>
       <main className="screen-scroll">
@@ -1234,7 +1279,7 @@ export function Contacts({ contacts, navigate, openAdd, openDetail }: { contacts
                       <small>{(contact.connection || "First contact").split(" at")[0]}</small>
                     </span>
                     <span className="contact-last">
-                      <small>{contact.sample ? "12 Oct" : "New"}</small>
+                      <small>{contact.sample ? "12 Oct" : lastCalls[contact.name] ? dayLabel(lastCalls[contact.name]) : "New"}</small>
                       <Icon name="chevron" />
                     </span>
                   </button>
@@ -1437,9 +1482,60 @@ export function AddContactSheet({ close, save, initial, remove }: { close: () =>
 
 /* ---------- Profile ---------- */
 
-function ProfileRow({ label, value, note }: { label: string; value: string; note: string }) {
+// Change one thing about yourself without running the whole setup again.
+function EditDetailsSheet({ what, profile, close, save }: { what: "name" | "address" | "email"; profile: Profile; close: () => void; save: (change: Partial<Profile>) => void }) {
+  const split = splitFullName(profile.fullName);
+  const [firstName, setFirstName] = useState(profile.firstName ?? split.firstName);
+  const [surname, setSurname] = useState(profile.surname ?? split.surname);
+  const [email, setEmail] = useState(profile.email);
+  const [address, setAddress] = useState(profile.address);
+  const container = useRef<HTMLDivElement>(null);
+  const errors = {
+    firstName: what === "name" ? requiredError(firstName, "Add your first name.") : null,
+    surname: what === "name" ? requiredError(surname, "Add your surname. Doch uses it when it calls.") : null,
+    email: what === "email" ? emailError(email) : null,
+    postcode: what === "address" ? postcodeError(address.postcode) : null,
+  };
+  const v = useValidation(errors, { firstName: !firstName.trim(), surname: !surname.trim(), email: !email.trim(), postcode: !address.postcode });
+  const setPart = (key: keyof Profile["address"]) => (value: string) => setAddress((a) => ({ ...a, [key]: value }));
+  const change = (): Partial<Profile> =>
+    what === "name"
+      ? { firstName: firstName.trim(), surname: surname.trim(), fullName: joinName(firstName, surname) }
+      : what === "email"
+        ? { email: email.trim() }
+        : { address: { street: address.street.trim(), part: address.part.trim(), floor: address.floor.trim(), postcode: address.postcode, city: address.city.trim() } };
   return (
-    <button className="profile-row" type="button">
+    <SheetFrame title={what === "name" ? "Your name" : what === "email" ? "Your email" : "Your address"} close={close}>
+      <div ref={container}>
+        <div className="form-section compact">
+          {what === "name" && (
+            <>
+              <TextField label="First name" value={firstName} onChange={setFirstName} autoComplete="given-name" error={v.show("firstName") ? errors.firstName : null} onBlur={v.blur("firstName")} />
+              <TextField label="Surname" value={surname} onChange={setSurname} autoComplete="family-name" hint={surnameHint} error={v.show("surname") ? errors.surname : null} onBlur={v.blur("surname")} />
+            </>
+          )}
+          {what === "email" && <TextField label="Email" value={email} onChange={setEmail} type="email" inputMode="email" autoComplete="email" error={v.show("email") ? errors.email : null} onBlur={v.blur("email")} />}
+          {what === "address" && (
+            <>
+              <TextField label="Street and number" value={address.street} onChange={setPart("street")} autoComplete="street-address" hint="Doch only says it when a call needs it." />
+              <TextField label="Building part (optional)" value={address.part} onChange={setPart("part")} placeholder="e.g. Hinterhaus" />
+              <div className="field-pair">
+                <TextField label="Floor (optional)" value={address.floor} onChange={setPart("floor")} placeholder="e.g. 2. OG" />
+                <TextField label="Postcode" value={address.postcode} onChange={setPart("postcode")} digitsOnly maxLength={5} autoComplete="postal-code" error={v.show("postcode") ? errors.postcode : null} onBlur={v.blur("postcode")} />
+              </div>
+              <TextField label="City" value={address.city} onChange={setPart("city")} />
+            </>
+          )}
+        </div>
+        <PrimaryButton onClick={() => v.submit(container.current, () => save(change()))}>Save</PrimaryButton>
+      </div>
+    </SheetFrame>
+  );
+}
+
+function ProfileRow({ label, value, note, edit }: { label: string; value: string; note: string; edit: () => void }) {
+  return (
+    <button className="profile-row" type="button" onClick={edit}>
       <strong>{label}</strong>
       <span>
         <b>{value}</b>
@@ -1465,13 +1561,14 @@ export function ProfileScreen({
   setShowSamples: (value: boolean) => void;
   restartSetup: () => void;
 }) {
+  const [editing, setEditing] = useState<"name" | "address" | "email" | null>(null);
   return (
     <Shell current="profile" navigate={navigate}>
       <main className="screen-scroll">
         <PageTitle>About you</PageTitle>
         <div className="list-section profile-list">
-          <ProfileRow label="Name" value={profile.fullName || "Not set"} note="all calls" />
-          <ProfileRow label="Address" value={formatAddress(profile.address) || "not saved"} note="shared only when you allow it" />
+          <ProfileRow label="Name" value={profile.fullName || "Not set"} note="all calls" edit={() => setEditing("name")} />
+          <ProfileRow label="Address" value={profile.address.street || profile.address.postcode ? formatAddress(profile.address) : "not saved"} note="shared only when you allow it" edit={() => setEditing("address")} />
           <button className="profile-row mobile-row" type="button" onClick={restartSetup}>
             <strong>Mobile</strong>
             <span>
@@ -1479,14 +1576,19 @@ export function ProfileScreen({
                 {formatPhone(profile.mobile) || "Not set"} <StatusPill>{profile.verified ? "Verified" : "Not verified"}</StatusPill>
               </b>
               <small>
-                {profile.verified ? "Shown as caller ID" : "Calls use the test number for now"} · <u>{profile.verified ? "Re-verify" : "Verify"}</u>
+                {profile.verified ? "Shown as caller ID" : "Needed before Doch can call"} · <u>{profile.verified ? "Re-verify" : "Verify"}</u>
               </small>
             </span>
             <Icon name="chevron" />
           </button>
-          <ProfileRow label="Email" value={profile.email} note="required" />
-          <ProfileRow label="Date of birth" value="never shared" note="Doch won't say it on a call" />
-          <ProfileRow label="Tenant number" value="not saved" note="" />
+          <ProfileRow label="Email" value={profile.email} note="for confirmations" edit={() => setEditing("email")} />
+          <div className="profile-row">
+            <strong>Date of birth</strong>
+            <span>
+              <b>never shared</b>
+              <small>Doch won&apos;t say it on a call</small>
+            </span>
+          </div>
           <button className="profile-toggle-row" type="button" onClick={() => setShowSamples(!showSamples)} aria-pressed={showSamples}>
             <span>
               <strong>Show sample calls</strong>
@@ -1523,11 +1625,22 @@ export function ProfileScreen({
           />
         </div>
         <p className="footer-copy proxy-note">{profile.proxyChoice ? "Your default for new calls. Doch only says it if they ask, and you can change it on any plan." : "Not set yet, so Doch won't give a reason. Pick one for your next calls."}</p>
-        <p className="footer-copy">Doch fills these in when you say “save this for next time”. It only shares what the plan shows.</p>
+        <p className="footer-copy">Doch only shares what the plan shows.</p>
         <button className="text-link" type="button" onClick={restartSetup}>
           Run setup again
         </button>
       </main>
+      {editing && (
+        <EditDetailsSheet
+          what={editing}
+          profile={profile}
+          close={() => setEditing(null)}
+          save={(change) => {
+            updateProfile(change);
+            setEditing(null);
+          }}
+        />
+      )}
     </Shell>
   );
 }

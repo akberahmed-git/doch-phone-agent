@@ -1,7 +1,7 @@
 // Run: npm run test:dates
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefingCalendar, dateProblem } from "../src/lib/dates.ts";
+import { briefingCalendar, dateProblem, nextCallTime, withinCallHours } from "../src/lib/dates.ts";
 
 const NYE = "2026-12-31"; // a Thursday
 const ok = (text, today = NYE) => assert.equal(dateProblem(text, today), null, text);
@@ -51,4 +51,21 @@ test("the calendar has the right days, across the new year", () => {
   // On a Sunday, "next week" starts tomorrow.
   assert.equal(briefingCalendar("2027-01-03", () => false).split("\n")[1], "Monday next week: Monday 4 January");
   for (const line of cal.slice(1)) ok(line.split(": ")[1]);
+});
+
+test("knows when Doch may call", () => {
+  assert.equal(withinCallHours(new Date("2027-01-04T07:00:00Z")), true); // Mon 8:00 in Berlin
+  assert.equal(withinCallHours(new Date("2027-01-04T06:59:00Z")), false);
+  assert.equal(withinCallHours(new Date("2027-01-04T17:00:00Z")), false); // 18:00
+  assert.equal(withinCallHours(new Date("2027-01-02T10:00:00Z")), false); // Saturday
+  assert.equal(withinCallHours(new Date("2027-07-05T06:00:00Z")), true); // 8:00 in summer time
+});
+
+test("says when Doch can call next", () => {
+  const holiday = (iso) => iso === "2027-01-01";
+  assert.equal(nextCallTime(holiday, new Date("2026-12-31T22:30:00Z")), "Mon 4 Jan at 8:00");
+  assert.equal(nextCallTime(holiday, new Date("2027-01-04T05:00:00Z")), "today at 8:00");
+  assert.equal(nextCallTime(holiday, new Date("2027-01-04T19:00:00Z")), "tomorrow at 8:00");
+  assert.equal(nextCallTime(holiday, new Date("2027-01-04T05:00:00Z"), true), "tomorrow at 8:00");
+  assert.equal(nextCallTime(holiday, new Date("2027-01-08T19:00:00Z")), "Mon 11 Jan at 8:00");
 });

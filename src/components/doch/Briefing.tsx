@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from "react";
 import type { BriefingResult } from "@/lib/briefing";
 import { berlinToday, briefingCalendar } from "@/lib/dates";
 import { isHoliday } from "@/lib/sample-call";
+import type { Allowance } from "@/lib/limits";
+import { CallNotice } from "./Allowance";
 import type { ContactInfo } from "./screens";
 import { PageTitle, PrimaryButton, Shell, type MainScreen } from "./ui";
 
@@ -38,6 +40,7 @@ type Props = {
   firstName: string;
   fullName: string;
   connection: string;
+  allowance: Allowance | null;
   onBriefed: (fields: BriefingResult, typed: TypedDetail[]) => void;
 };
 
@@ -49,7 +52,7 @@ export function Brief(props: Props) {
   );
 }
 
-function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, firstName, fullName, connection, onBriefed }: Props) {
+function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, firstName, fullName, connection, allowance, onBriefed }: Props) {
   const [step, setStep] = useState<"who" | "what">(selected ? "what" : "who");
   const [phase, setPhase] = useState<Phase>("idle");
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
@@ -300,12 +303,16 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
   const busy = phase === "live" || phase === "connecting" || phase === "writing";
   const provider = useProviderStatus();
 
+  // No point in briefing Doch when it can never make the call.
+  const noCallsLeft = allowance?.blocked === "used";
+
   if (step === "who") {
     return (
       <Shell current="brief" navigate={navigate}>
         <main className="screen-scroll brief-scroll">
           <PageTitle>Who should Doch call?</PageTitle>
           <p className="page-intro">Don&apos;t know who to call? Look them up on Doctolib or Maps first, then add the number.</p>
+          <CallNotice allowance={allowance} />
           {/* People called before, then other saved contacts, plus whoever was just added. */}
           {contacts.length > 0 ? (
             <div className="list-section pick-list" role="radiogroup" aria-label="Who to call">
@@ -343,7 +350,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
         </main>
         {contacts.length > 0 && (
           <div className="brief-next">
-            <PrimaryButton onClick={() => setStep("what")} disabled={!selected}>
+            <PrimaryButton onClick={() => setStep("what")} disabled={!selected || noCallsLeft}>
               Next
             </PrimaryButton>
           </div>
@@ -363,6 +370,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
             Change
           </button>
         </p>
+        {!busy && bubbles.length === 0 && <CallNotice allowance={allowance} />}
         <section className="voice-section">
           <h2 className="voice-title">Tell Doch what it&apos;s about</h2>
           {bubbles.length === 0 && phase !== "live" && phase !== "connecting" && (
@@ -373,7 +381,7 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
             type="button"
             onClick={() => (phase === "idle" || phase === "error" ? start() : undefined)}
             aria-label={phase === "idle" || phase === "error" ? "Start talking to Doch" : label}
-            disabled={busy}
+            disabled={busy || noCallsLeft}
           >
             <span />
             <span />

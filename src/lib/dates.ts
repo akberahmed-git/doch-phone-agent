@@ -79,3 +79,31 @@ export function dateProblem(text: string, today = berlinToday()): string | null 
   }
   return null;
 }
+
+/* ---------- When Doch may call ---------- */
+
+export const FIRST_HOUR = 8;
+export const LAST_HOUR = 18;
+
+function berlinHour(now: Date): number {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "numeric", hourCycle: "h23" }).format(now));
+}
+
+// Mon to Fri, 8:00 to 18:00 in Berlin.
+export function withinCallHours(now = new Date()): boolean {
+  const day = at(berlinToday(now)).getUTCDay();
+  const hour = berlinHour(now);
+  return day !== 0 && day !== 6 && hour >= FIRST_HOUR && hour < LAST_HOUR;
+}
+
+// The next time businesses are likely open, in words: "today at 8:00", "tomorrow at 8:00", "Mon 4 Jan at 8:00".
+// Skips public holidays, so nobody comes back on New Year's Day. skipToday: today's calls are used up.
+export function nextCallTime(isHoliday: (iso: string) => boolean, now = new Date(), skipToday = false): string {
+  const today = at(berlinToday(now));
+  const first = !skipToday && berlinHour(now) < FIRST_HOUR ? 0 : 1;
+  let n = first;
+  while ([0, 6].includes(plus(today, n).getUTCDay()) || isHoliday(plus(today, n).toISOString().slice(0, 10))) n++;
+  const d = plus(today, n);
+  const day = n === 0 ? "today" : n === 1 ? "tomorrow" : `${DAYS[d.getUTCDay()].slice(0, 3)} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()].slice(0, 3)}`;
+  return `${day} at ${FIRST_HOUR}:00`;
+}

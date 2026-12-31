@@ -24,6 +24,7 @@ import {
   sampleContacts,
   type ContactInfo,
 } from "./screens";
+import { callableFrom, useAllowance } from "./Allowance";
 import { SampleCall } from "./SampleCall";
 import type { FinishedCall, Plan, Profile, SampleReportKind } from "./types";
 import type { MainScreen } from "./ui";
@@ -91,6 +92,11 @@ function planFromBriefing(plan: Plan, f: BriefingResult, typed: TypedDetail[]): 
   };
 }
 
+// The same errand: same contact, same reason.
+function samePlan(a: Plan, b: Plan) {
+  return a.contactName === b.contactName && a.goal === b.goal;
+}
+
 // Browser storage is a convenience only: the app works the same without it.
 function load<T>(key: string, fallback: T): T {
   try {
@@ -130,6 +136,8 @@ export default function DochApp() {
   const [editing, setEditing] = useState<ContactInfo | null>(null);
   // Contacts deleted by the user, so New call doesn't bring them back from call history.
   const [removed, setRemoved] = useState<string[]>([]);
+  // Plans made while Doch couldn't call (evening, weekend). They wait on Calls.
+  const [waiting, setWaiting] = useState<Plan[]>([]);
   const { state: call, start, markAnswered, clear, hangUp } = useLiveCall();
   const [now, setNow] = useState(() => Date.now());
   const savedCallFor = useRef<number | null>(null);
@@ -156,6 +164,7 @@ export default function DochApp() {
         .map((c) => ({ ...c, german: stripArticle(c.german) })));
     setShowSamples(load<{ on: boolean }>("doch.samples", { on: false }).on);
     setRemoved(load<{ list: string[] }>("doch.contacts.removed", { list: [] }).list);
+    setWaiting(load<{ list: Plan[] }>("doch.waiting", { list: [] }).list);
     // A summary still "pending" from a closed tab will never arrive: offer Try again instead.
     setCalls(load<{ list: FinishedCall[] }>("doch.calls", { list: [] }).list.map((c) => (c.summaryState === "pending" ? { ...c, summaryState: "failed" } : c)));
     // Links from the case study. "?sample" always opens on the welcome, also for people who are set up
@@ -172,6 +181,23 @@ export default function DochApp() {
   useEffect(() => {
     if (ready) save("doch.calls", { list: calls.slice(0, 30) });
   }, [calls, ready]);
+
+  useEffect(() => {
+    if (ready) save("doch.waiting", { list: waiting });
+  }, [waiting, ready]);
+
+  // A plan stops waiting once its call really starts. If the call is refused, the plan is kept.
+  useEffect(() => {
+    const used = call.plan;
+    if (!used) return;
+    const refused = call.phase === "ended" && call.endReason === "error" && !call.callId;
+    if (!refused && !call.callId) return;
+    /* eslint-disable-next-line react-hooks/set-state-in-effect */
+    setWaiting((list) => (refused ? [used, ...list.filter((p) => !samePlan(p, used))] : list.filter((p) => !samePlan(p, used))));
+  }, [call.plan, call.phase, call.endReason, call.callId]);
+
+  const callAllowance = useAllowance(profile, `${screen}-${planOpen}`);
+  const from = callableFrom(callAllowance);
 
   const callRunning = call.phase !== "idle" && call.phase !== "ended";
 
@@ -360,6 +386,16 @@ export default function DochApp() {
     window.open("/?call", "_blank", "noopener");
   }
 
+  // Label their number in Twilio with their name. Fire and forget: never blocks anything.
+  function labelNumber(p: Profile) {
+    if (!p.verified) return;
+    fetch("/api/verify/name", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ phone: p.mobile, name: p.fullName, pass: p.callerPass }),
+    }).catch(() => {});
+  }
+
   function finishReport() {
     setReportCallId(null);
     setSampleKind(null);
@@ -396,6 +432,10 @@ export default function DochApp() {
   }
   const contactsList = showSamples ? [...sampleContacts.filter((s) => !contacts.some((c) => c.name === s.name)), ...contacts] : contacts;
 
+  // Newest first, so the first one seen per name is the last call.
+  const lastCalls: Record<string, number> = {};
+  for (const c of calls) lastCalls[c.plan.contactName] ??= c.finishedAt;
+
   const reportCall = calls.find((c) => c.id === reportCallId) ?? null;
   const activeQuestion = call.activeQuestionId !== null;
 
@@ -429,14 +469,7 @@ export default function DochApp() {
                 setProfile(p);
                 save("doch.profile", p);
                 save("doch.setup", { done: true });
-                // Label their number in Twilio with their name. Fire and forget: never blocks setup.
-                if (p.verified) {
-                  fetch("/api/verify/name", {
-                    method: "POST",
-                    headers: { "content-type": "application/json" },
-                    body: JSON.stringify({ phone: p.mobile, name: p.fullName, pass: p.callerPass }),
-                  }).catch(() => {});
-                }
+                labelNumber(p);
                 setScreen("calls");
               }}
             />
@@ -457,6 +490,10 @@ export default function DochApp() {
                 setScreen("report");
               }}
               retry={(c) => callAgain(c?.plan)}
+              waiting={waiting}
+              from={from}
+              openWaiting={(p) => callAgain(p)}
+              removeWaiting={(p) => setWaiting((list) => list.filter((x) => !samePlan(x, p)))}
             />
           )}
           {screen === "brief" && (
@@ -470,6 +507,7 @@ export default function DochApp() {
               firstName={firstNameOf(profile) || "there"}
               fullName={profile.fullName}
               connection={plan.connection}
+              allowance={callAllowance}
               onBriefed={(fields, typed) => {
                 const next = planFromBriefing(plan, fields, typed);
                 updatePlan(next);
@@ -503,17 +541,16 @@ export default function DochApp() {
           )}
           {screen === "report" && sampleKind && <SampleReport kind={sampleKind} userName={profile.fullName} email={profile.email} done={finishReport} again={() => callAgain()} />}
           {screen === "report" && !sampleKind && reportCall && <CallReport call={reportCall} userName={profile.fullName} done={finishReport} again={() => callAgain(reportCall.plan)} retrySummary={() => void summarise(reportCall.id)} />}
-          {screen === "contacts" && <Contacts contacts={contactsList} navigate={navigate} openAdd={() => setAddOpen(true)} openDetail={setDetail} />}
+          {screen === "contacts" && <Contacts contacts={contactsList} lastCalls={lastCalls} navigate={navigate} openAdd={() => setAddOpen(true)} openDetail={setDetail} />}
           {screen === "profile" && (
             <ProfileScreen
               profile={profile}
-              updateProfile={(change) =>
-                setProfile((p) => {
-                  const next = { ...p, ...change };
-                  save("doch.profile", next);
-                  return next;
-                })
-              }
+              updateProfile={(change) => {
+                const next = { ...profile, ...change };
+                setProfile(next);
+                save("doch.profile", next);
+                if (change.fullName) labelNumber(next);
+              }}
               navigate={navigate}
               showSamples={showSamples}
               setShowSamples={(on) => {
@@ -536,6 +573,13 @@ export default function DochApp() {
               onCall={startCall}
               onEdit={(showErrors) => setEditOpen(showErrors ? "errors" : "plain")}
               callBusy={callRunning}
+              from={from}
+              noCallsLeft={callAllowance?.blocked === "used"}
+              onKeep={() => {
+                setWaiting((list) => [plan, ...list.filter((p) => !samePlan(p, plan))]);
+                setPlanOpen(false);
+                setScreen("calls");
+              }}
             />
           )}
           {editOpen && (
@@ -545,6 +589,8 @@ export default function DochApp() {
               showErrors={editOpen === "errors"}
               close={() => setEditOpen(false)}
               save={(next) => {
+                // A waiting plan picks up the change too.
+                setWaiting((list) => list.map((p) => (samePlan(p, plan) ? next : p)));
                 updatePlan(next);
                 setEditOpen(false);
               }}
