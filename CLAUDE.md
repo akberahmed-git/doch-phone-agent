@@ -35,7 +35,7 @@ The call script is built from the visitor's times in `src/lib/sample-call.ts` an
 - Doch never says date of birth, insurance or bank details out loud.
 - Calls only to German numbers, Mon to Fri 8 to 18.
 - Audio to and from Twilio is μ-law 8000 Hz. Max 4 media forks per call.
-- The calling hours and test call limit are shown before the briefing (`/api/allowance`), never first after "Make the call". Outside hours the plan is kept under "Plans waiting" on Calls. Doch never calls on its own.
+- The calling hours and test call limit are shown before the briefing (`/api/allowance`), never first after "Make the call". Outside hours the plan is kept under "Calls to make" on Calls (not "Upcoming": that sounds like Doch calls by itself). Appointments live in the report, with Add to calendar. Doch never calls on its own.
 - Public demo limits: 2 calls per verified number, a daily total, German numbers only, an off switch, 7 minute cap.
 
 ## Working with Akber

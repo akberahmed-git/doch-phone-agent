@@ -177,7 +177,7 @@ export default function DochApp() {
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
-  // Remember this browser's calls (the latest 30), so reports and upcoming appointments survive a reload.
+  // Remember this browser's calls (the latest 30), so reports survive a reload.
   useEffect(() => {
     if (ready) save("doch.calls", { list: calls.slice(0, 30) });
   }, [calls, ready]);

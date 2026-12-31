@@ -377,14 +377,6 @@ export function Calls({
   removeWaiting?: (plan: Plan) => void;
 }) {
   const populated = showSamples || calls.length > 0;
-  // Appointments Doch booked that haven't happened yet, soonest first.
-  const [now] = useState(() => Date.now());
-  const upcoming = calls
-    // Only confirmed bookings: a time that was only proposed isn't an appointment yet.
-    .filter((c) => c.summary?.appointment && c.summary.outcome === "done")
-    .map((c) => ({ call: c, a: c.summary!.appointment!, at: new Date(`${c.summary!.appointment!.date}T${c.summary!.appointment!.time || "23:59"}:00`).getTime() }))
-    .filter((u) => !Number.isNaN(u.at) && u.at > now)
-    .sort((x, y) => x.at - y.at);
   return (
     <Shell current="calls" navigate={navigate}>
       <main className="screen-scroll">
@@ -402,7 +394,7 @@ export function Calls({
         )}
         {waiting.length > 0 && (
           <>
-            <p className="section-label">PLANS WAITING</p>
+            <p className="section-label">CALLS TO MAKE</p>
             <section className="list-section">
               {waiting.map((p) => (
                 <div className="call-row" key={`${p.contactName}-${p.goal}`}>
@@ -421,26 +413,7 @@ export function Calls({
             <p className="footer-copy waiting-note">Doch won&apos;t call on its own. Open the plan and tap Make the call.</p>
           </>
         )}
-        {waiting.length > 0 && upcoming.length === 0 && populated && <p className="section-label">RECENT CALLS</p>}
-        {upcoming.length > 0 && (
-          <>
-            <p className="section-label">UPCOMING</p>
-            <section className="list-section call-list upcoming-list">
-              {upcoming.map(({ call, a }) => (
-                <button type="button" onClick={() => openCall(call.id)} key={call.id}>
-                  <span className="row-copy">
-                    <strong>{appointmentLabel(a)}</strong>
-                    <small>
-                      {a.what || "Appointment"} · {call.plan.contactName}
-                    </small>
-                  </span>
-                  <Icon name="chevron" />
-                </button>
-              ))}
-            </section>
-            <p className="section-label">RECENT CALLS</p>
-          </>
-        )}
+        {waiting.length > 0 && populated && <p className="section-label">RECENT CALLS</p>}
         {!populated && !live && waiting.length === 0 ? (
           <div className="calls-empty">
             <h2>No calls yet</h2>
