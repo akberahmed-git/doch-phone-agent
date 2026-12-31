@@ -33,7 +33,25 @@ const addDays = (iso: string, days: number) => {
   d.setDate(d.getDate() + days);
   return toIso(d);
 };
-const isWeekend = (iso: string) => [0, 6].includes(parse(iso).getDay());
+
+// Public holidays in Berlin, so nobody books a check-up on New Year's Day.
+function easterSunday(year: number): string {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const n = h + l - 7 * m + 114;
+  return `${year}-${String(Math.floor(n / 31)).padStart(2, "0")}-${String((n % 31) + 1).padStart(2, "0")}`;
+}
+export function isHoliday(iso: string): boolean {
+  if (["01-01", "03-08", "05-01", "10-03", "12-25", "12-26"].includes(iso.slice(5))) return true;
+  const easter = easterSunday(Number(iso.slice(0, 4)));
+  // Good Friday, Easter Monday, Ascension Day, Whit Monday.
+  return [-2, 1, 39, 50].some((days) => addDays(easter, days) === iso);
+}
+const isClosed = (iso: string) => [0, 6].includes(parse(iso).getDay()) || isHoliday(iso);
 const short = (iso: string) => parse(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
 const english = (iso: string) => parse(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
 const weekday = (iso: string) => parse(iso).toLocaleDateString("en-GB", { weekday: "long" });
@@ -59,7 +77,7 @@ function timesLabel(slots: Slot[]): string {
 // The scripted visitor: Tuesday or Wednesday morning, in the week that starts at least 7 days from now.
 export function defaultWishes(today = new Date()): Wishes {
   let monday = addDays(toIso(today), 7);
-  while (parse(monday).getDay() !== 1) monday = addDays(monday, 1);
+  while (parse(monday).getDay() !== 1 || [1, 2, 3].some((n) => isHoliday(addDays(monday, n)))) monday = addDays(monday, 1);
   return { slots: [1, 2].map((n) => ({ date: addDays(monday, n), from: "09:00", to: "12:00" })), fallback: "check" };
 }
 
@@ -88,11 +106,11 @@ export function makeSample(wishes: Wishes, who: SamplePerson = SARAH) {
 
   // What the practice offers: always a day the visitor didn't name, so it's always outside the plan.
   let offer = addDays(lastDay, 1);
-  while (isWeekend(offer) || listed.has(offer)) offer = addDays(offer, 1);
+  while (isClosed(offer) || listed.has(offer)) offer = addDays(offer, 1);
   const offerTime = allSame && partOf(slots[0]) === "afternoon" ? "8:30" : "14:30";
   // The next time that does fit: the first day they named, in a later week.
   let next = addDays(slots[0].date, 7);
-  while (next <= offer) next = addDays(next, 7);
+  while (next <= offer || isClosed(next)) next = addDays(next, 7);
   const nextPart = partOf(slots[0]);
   const [h, m] = slots[0].from.split(":").map(Number);
   const nextTime = `${h}:${String(Math.min(m + 15, 59)).padStart(2, "0")}`;
