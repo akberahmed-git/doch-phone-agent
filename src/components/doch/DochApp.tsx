@@ -118,10 +118,10 @@ export default function DochApp() {
   const [calls, setCalls] = useState<FinishedCall[]>([]);
   const [reportCallId, setReportCallId] = useState<string | null>(null);
   const [sampleKind, setSampleKind] = useState<SampleReportKind | null>(null);
-  // The scripted sample call, for people who don't want to verify a number first.
+  // The sample call only exists on "?sample", the link the case study embeds. The live app never offers it.
+  const [sampleLink, setSampleLink] = useState(false);
   const [sampleOpen, setSampleOpen] = useState(false);
-  const [isSetUp, setIsSetUp] = useState(false);
-  // 1 when they come from the sample and tap "Use your own number": no need to see the welcome again.
+  // 1 when they come from a "make a live call" link: no need to see the welcome first.
   const [setupStart, setSetupStart] = useState<0 | 1>(0);
   const [planOpen, setPlanOpen] = useState(false);
   const [editOpen, setEditOpen] = useState<false | "plain" | "errors">(false);
@@ -161,9 +161,9 @@ export default function DochApp() {
     // Links from the case study. "?sample" always opens on the welcome, also for people who are set up
     // (it's what the embed shows). "?call" goes straight to a real call: number first, or New call if that's done.
     const link = new URLSearchParams(window.location.search);
+    setSampleLink(link.has("sample"));
     if (link.has("call")) setSetupStart(1);
     setScreen(link.has("sample") || !setupDone ? "setup" : link.has("call") ? "brief" : "calls");
-    setIsSetUp(setupDone);
     setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
@@ -355,10 +355,9 @@ export default function DochApp() {
     return p.personal ? firstNameOf(profile) || profile.fullName : introName(profile);
   }
 
-  // "Use your own number": someone who already verified theirs goes straight to New call.
-  function skipSetup(): boolean {
-    if (isSetUp) navigate("brief");
-    return isSetUp;
+  // The sample stays a sample: a real call opens the live app in its own tab.
+  function openLiveApp() {
+    window.open("/?call", "_blank", "noopener");
   }
 
   function finishReport() {
@@ -401,23 +400,14 @@ export default function DochApp() {
   const activeQuestion = call.activeQuestionId !== null;
 
   if (sampleOpen) {
-    const inSetup = screen === "setup";
     return (
       <div className="doch-root">
         <div className="prototype-canvas">
           <div className="phone-frame">
             <SampleCall
-              realCallLabel={inSetup ? "Use your own number" : "Make a real call"}
-              close={() => {
-                setSetupStart(0);
-                setSampleOpen(false);
-              }}
-              makeRealCall={() => {
-                setSetupStart(1);
-                setSampleOpen(false);
-                if (!inSetup) navigate("brief");
-                else skipSetup();
-              }}
+              realCallLabel="Make a live call"
+              close={() => setSampleOpen(false)}
+              makeRealCall={openLiveApp}
             />
           </div>
         </div>
@@ -433,13 +423,12 @@ export default function DochApp() {
             <Setup
               profile={profile}
               startAt={setupStart}
-              onSample={() => setSampleOpen(true)}
-              onOwnNumber={skipSetup}
+              onSample={sampleLink ? () => setSampleOpen(true) : undefined}
+              onOwnNumber={openLiveApp}
               onDone={(p) => {
                 setProfile(p);
                 save("doch.profile", p);
                 save("doch.setup", { done: true });
-                setIsSetUp(true);
                 // Label their number in Twilio with their name. Fire and forget: never blocks setup.
                 if (p.verified) {
                   fetch("/api/verify/name", {
@@ -468,7 +457,6 @@ export default function DochApp() {
                 setScreen("report");
               }}
               retry={(c) => callAgain(c?.plan)}
-              onSample={() => setSampleOpen(true)}
             />
           )}
           {screen === "brief" && (
@@ -534,7 +522,6 @@ export default function DochApp() {
               }}
               restartSetup={() => {
                 save("doch.setup", { done: false });
-                setIsSetUp(false);
                 setSetupStart(0);
                 setScreen("setup");
               }}

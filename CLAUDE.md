@@ -24,7 +24,7 @@ Solo portfolio project by Akber. Hard stop Sun 1 Nov 2026. Keep scope tight.
 5. No take-over. The user never joins the call. When Doch needs them, it asks through the Needs you sheet (`ask_user`, D-013).
 
 ## Sample call
-"Try a sample call" on the welcome and empty Calls screens. The practice (Praxis Klein) is made up, the call is always simulated and nobody is dialled. Two ways in:
+Only on `/?sample`, the link the case study embeds (Akber, 31 Dec 2026). The live app at doch.akberahmed.com never offers it, and "Make a live call" in the sample opens the live app in a new tab. The practice (Praxis Klein) is made up, the call is always simulated and nobody is dialled. Two ways in:
 - **Talk to Doch:** the visitor speaks with the "Doch EN Demo" agent in ElevenLabs, a copy of Doch EN that only books a check-up. `/api/demo/session` gives a signed link, `/api/demo/plan` reads the transcript and returns the days and times. Limits are set in ElevenLabs on that agent: 20 a day, 3 minutes each, no audio stored, transcripts deleted after 1 day.
 - **Watch a sample:** a scripted briefing (Sarah Malone). Also the fallback when talking isn't possible.
 The call script is built from the visitor's times in `src/lib/sample-call.ts` and played by `src/components/doch/useSampleCall.ts`, so Doch only agrees to what the plan or their answer allows. Never guess Frau or Herr for a visitor. On the plan, visitors can tap what happens if their times are full, or tap "Change something with Doch" to talk again. Real calls still always need a verified number. Links: `/?sample` opens on the welcome (the case study embed), `/?call` starts a real call.

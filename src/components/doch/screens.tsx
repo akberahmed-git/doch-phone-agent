@@ -18,7 +18,7 @@ import { BackButton, Icon, Logo, PageTitle, PrimaryButton, SheetFrame, Shell, St
 
 /* ---------- Setup ---------- */
 
-export function Setup({ profile, onDone, onSample, onOwnNumber, startAt = 0 }: { profile: Profile; onDone: (profile: Profile) => void; onSample: () => void; onOwnNumber?: () => boolean; startAt?: 0 | 1 }) {
+export function Setup({ profile, onDone, onSample, onOwnNumber, startAt = 0 }: { profile: Profile; onDone: (profile: Profile) => void; onSample?: () => void; onOwnNumber?: () => void; startAt?: 0 | 1 }) {
   // 0 is the welcome screen (fix 8), then 3 numbered steps.
   const [step, setStep] = useState<number>(startAt);
   const [mobile, setMobile] = useState(profile.mobile || "+49");
@@ -107,10 +107,16 @@ export function Setup({ profile, onDone, onSample, onOwnNumber, startAt = 0 }: {
               <li>You get a report of what was agreed. They may call you back on your number.</li>
             </ul>
             {/* Data line (how long transcripts are kept) goes here once the retention rule is decided. */}
-            <PrimaryButton onClick={onSample}>Try a sample call</PrimaryButton>
-            <button className="text-link" type="button" onClick={() => !onOwnNumber?.() && setStep(1)}>
-              Use your own number
-            </button>
+            {onSample ? (
+              <>
+                <PrimaryButton onClick={onSample}>Try a sample call</PrimaryButton>
+                <button className="text-link" type="button" onClick={onOwnNumber}>
+                  Use your own number
+                </button>
+              </>
+            ) : (
+              <PrimaryButton onClick={() => setStep(1)}>Get started</PrimaryButton>
+            )}
           </div>
         )}
         {step === 1 && (
@@ -351,7 +357,6 @@ export function Calls({
   openCall,
   openSample,
   retry,
-  onSample,
 }: {
   navigate: (screen: MainScreen) => void;
   live: { name: string; seconds: number; needsYou: boolean } | null;
@@ -361,7 +366,6 @@ export function Calls({
   openCall: (id: string) => void;
   openSample: (kind: SampleReportKind) => void;
   retry?: (call: FinishedCall | null) => void;
-  onSample?: () => void;
 }) {
   const populated = showSamples || calls.length > 0;
   // Appointments Doch booked that haven't happened yet, soonest first.
@@ -411,11 +415,6 @@ export function Calls({
             <h2>No calls yet</h2>
             <p>Tell Doch who to call and what it&apos;s about. It makes the call in German and tells you what was agreed.</p>
             <PrimaryButton onClick={() => navigate("brief")}>Make your first call</PrimaryButton>
-            {onSample && (
-              <button className="text-link" type="button" onClick={onSample}>
-                Try a sample call
-              </button>
-            )}
           </div>
         ) : (
           populated && (
