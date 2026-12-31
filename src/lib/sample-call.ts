@@ -94,9 +94,20 @@ export function scriptedBriefing(wishes: Wishes): BriefingLine[] {
   ];
 }
 
-// What the visitor's plan says so far, for Doch when they come back to change something.
+// The plan so far in words Doch can say out loud, for when they come back to change something.
 export function planInWords(wishes: Wishes): string {
-  return `free ${timesLabel(wishes.slots)}; if those are full: ${wishes.fallback === "earliest" ? "a different day is fine, at the same time of day" : "check with them first"}`;
+  const oclock = (t: string) => {
+    const [h, m] = t.split(":").map(Number);
+    return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"}`;
+  };
+  const when = (s: Slot) => {
+    const usual = ({ "09:00-12:00": "morning", "13:00-17:00": "afternoon", "09:00-17:00": "any time" } as Record<string, string | undefined>)[`${s.from}-${s.to}`];
+    return `${english(s.date)}, ${usual ?? `${oclock(s.from)} to ${oclock(s.to)}`}`;
+  };
+  return (
+    `${wishes.slots.map(when).join("; or ")}. ` +
+    `Already decided, so don't ask about it again unless they bring it up: if those are full, ${wishes.fallback === "earliest" ? "a different day is fine, at the same time of day" : "check with them first"}`
+  );
 }
 
 export function visitor(name: string): SamplePerson {
