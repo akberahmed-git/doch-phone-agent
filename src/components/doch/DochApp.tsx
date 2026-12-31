@@ -120,6 +120,7 @@ export default function DochApp() {
   const [sampleKind, setSampleKind] = useState<SampleReportKind | null>(null);
   // The scripted sample call, for people who don't want to verify a number first.
   const [sampleOpen, setSampleOpen] = useState(false);
+  const [isSetUp, setIsSetUp] = useState(false);
   // 1 when they come from the sample and tap "Use your own number": no need to see the welcome again.
   const [setupStart, setSetupStart] = useState<0 | 1>(0);
   const [planOpen, setPlanOpen] = useState(false);
@@ -157,7 +158,12 @@ export default function DochApp() {
     setRemoved(load<{ list: string[] }>("doch.contacts.removed", { list: [] }).list);
     // A summary still "pending" from a closed tab will never arrive: offer Try again instead.
     setCalls(load<{ list: FinishedCall[] }>("doch.calls", { list: [] }).list.map((c) => (c.summaryState === "pending" ? { ...c, summaryState: "failed" } : c)));
-    setScreen(setupDone ? "calls" : "setup");
+    // Links from the case study. "?sample" always opens on the welcome, also for people who are set up
+    // (it's what the embed shows). "?call" goes straight to a real call: number first, or New call if that's done.
+    const link = new URLSearchParams(window.location.search);
+    if (link.has("call")) setSetupStart(1);
+    setScreen(link.has("sample") || !setupDone ? "setup" : link.has("call") ? "brief" : "calls");
+    setIsSetUp(setupDone);
     setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
@@ -349,6 +355,12 @@ export default function DochApp() {
     return p.personal ? firstNameOf(profile) || profile.fullName : introName(profile);
   }
 
+  // "Use your own number": someone who already verified theirs goes straight to New call.
+  function skipSetup(): boolean {
+    if (isSetUp) navigate("brief");
+    return isSetUp;
+  }
+
   function finishReport() {
     setReportCallId(null);
     setSampleKind(null);
@@ -411,6 +423,7 @@ export default function DochApp() {
                 setSetupStart(1);
                 setSampleOpen(false);
                 if (!inSetup) navigate("brief");
+                else skipSetup();
               }}
             />
           </div>
@@ -428,10 +441,12 @@ export default function DochApp() {
               profile={profile}
               startAt={setupStart}
               onSample={() => setSampleOpen(true)}
+              onOwnNumber={skipSetup}
               onDone={(p) => {
                 setProfile(p);
                 save("doch.profile", p);
                 save("doch.setup", { done: true });
+                setIsSetUp(true);
                 // Label their number in Twilio with their name. Fire and forget: never blocks setup.
                 if (p.verified) {
                   fetch("/api/verify/name", {
@@ -530,6 +545,7 @@ export default function DochApp() {
               }}
               restartSetup={() => {
                 save("doch.setup", { done: false });
+                setIsSetUp(false);
                 setSetupStart(0);
                 setScreen("setup");
               }}

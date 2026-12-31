@@ -18,7 +18,7 @@ import { BackButton, Icon, Logo, PageTitle, PrimaryButton, SheetFrame, Shell, St
 
 /* ---------- Setup ---------- */
 
-export function Setup({ profile, onDone, onSample, startAt = 0 }: { profile: Profile; onDone: (profile: Profile) => void; onSample: () => void; startAt?: 0 | 1 }) {
+export function Setup({ profile, onDone, onSample, onOwnNumber, startAt = 0 }: { profile: Profile; onDone: (profile: Profile) => void; onSample: () => void; onOwnNumber?: () => boolean; startAt?: 0 | 1 }) {
   // 0 is the welcome screen (fix 8), then 3 numbered steps.
   const [step, setStep] = useState<number>(startAt);
   const [mobile, setMobile] = useState(profile.mobile || "+49");
@@ -108,7 +108,7 @@ export function Setup({ profile, onDone, onSample, startAt = 0 }: { profile: Pro
             </ul>
             {/* Data line (how long transcripts are kept) goes here once the retention rule is decided. */}
             <PrimaryButton onClick={onSample}>Try a sample call</PrimaryButton>
-            <button className="text-link" type="button" onClick={() => setStep(1)}>
+            <button className="text-link" type="button" onClick={() => !onOwnNumber?.() && setStep(1)}>
               Use your own number
             </button>
           </div>

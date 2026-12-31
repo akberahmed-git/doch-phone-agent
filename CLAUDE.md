@@ -24,7 +24,7 @@ Solo portfolio project by Akber. Hard stop Sun 1 Nov 2026. Keep scope tight.
 5. No take-over. The user never joins the call. When Doch needs them, it asks through the Needs you sheet (`ask_user`, D-013).
 
 ## Sample call
-"Try a sample call" on the welcome and empty Calls screens plays a scripted call (Ms Malone, Praxis Yilmaz, both made up) on the real plan, live call and report screens. No number needed, nobody is dialled, nothing is sent to our server or saved. Script: `src/lib/sample-call.ts`. Player: `src/components/doch/useSampleCall.ts`. Real calls still always need a verified number.
+"Try a sample call" on the welcome and empty Calls screens plays a scripted call (Ms Malone, Praxis Yilmaz, both made up) on the real plan, live call and report screens. No number needed, nobody is dialled, nothing is sent to our server or saved. Script: `src/lib/sample-call.ts`. Player: `src/components/doch/useSampleCall.ts`. Real calls still always need a verified number. Links: `/?sample` opens on the welcome (the case study embed), `/?call` starts a real call.
 
 ## Rules
 - Never put the Twilio Account SID, Auth Token or any API key in code, commits, logs or this file. Secrets live in `.env.local` and in Vercel env vars only.
