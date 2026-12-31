@@ -1,7 +1,8 @@
 // After a spoken demo briefing: reads its transcript from ElevenLabs and returns the times the
 // visitor gave. Only works with a real demo conversation, so nobody can use it to reach Claude.
 
-import { berlinToday, DEMO_AGENT_ID, readWishes, validSlots } from "@/lib/demo-briefing";
+import { berlinToday } from "@/lib/dates";
+import { DEMO_AGENT_ID, readWishes, validSlots } from "@/lib/demo-briefing";
 import { requireEnv } from "@/lib/proof/config";
 import type { Wishes } from "@/lib/sample-call";
 

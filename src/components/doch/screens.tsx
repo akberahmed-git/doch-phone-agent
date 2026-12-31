@@ -537,7 +537,8 @@ export function PlanSheet({
                 <p>
                   <span>Can agree to</span>
                   <strong className={plan.times ? "" : "missing"}>{plan.times || "Nothing, Doch will check with you"}</strong>
-                  {!sample && plan.times && plan.ifNotPossible !== "earliest" && <small className="why-note">Only the times you gave. Anything else, Doch asks you first.</small>}
+                  {errors.times && <small className="why-note date-problem" role="alert">{errors.times}</small>}
+                  {!sample && plan.times && !errors.times && plan.ifNotPossible !== "earliest" && <small className="why-note">Only the times you gave. Anything else, Doch asks you first.</small>}
                 </p>
                 {sample ? (
                   <div className="fallback-row" role="radiogroup" aria-label="If those times are full">
@@ -631,6 +632,7 @@ export function EditPlanSheet({ plan, who, close, save, showErrors }: { plan: Pl
     phone: !parsePhone(draft.phone).digits,
     germanName: !draft.germanName.trim(),
     goal: !draft.goal.trim(),
+    times: false,
   });
   const { setAttempted } = v;
   useEffect(() => {
@@ -683,7 +685,7 @@ export function EditPlanSheet({ plan, who, close, save, showErrors }: { plan: Pl
             onBlur={v.blur("goal")}
           />
           <TextField label="What Doch may share (optional)" value={draft.facts} onChange={set("facts")} multiline placeholder="Name, address: …, email: …" hint="Empty means only your name." />
-          <TextField label="Times you can do (optional)" value={draft.times} onChange={set("times")} placeholder="Weekday mornings 8 to 12" hint="Empty means Doch checks any time with you." />
+          <TextField label="Times you can do (optional)" value={draft.times} onChange={set("times")} placeholder="Weekday mornings 8 to 12" hint="Empty means Doch checks any time with you." error={v.show("times") ? errors.times : null} onBlur={v.blur("times")} />
           <TextField label="Doch won't mention (optional)" value={draft.secrets} onChange={set("secrets")} placeholder="The surprise" hint="Doch never says or hints at this on the call." />
           <div className="field choice-field" role="radiogroup" aria-label="If those times are full">
             <span className="field-label">If those times are full</span>

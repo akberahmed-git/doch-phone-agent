@@ -1,7 +1,8 @@
 // A signed link to the demo briefing agent. The agent only accepts signed links, so its daily
 // limit can't be skipped, and the API key never leaves the server.
 
-import { berlinToday, DEMO_AGENT_ID } from "@/lib/demo-briefing";
+import { berlinToday } from "@/lib/dates";
+import { DEMO_AGENT_ID } from "@/lib/demo-briefing";
 import { requireEnv } from "@/lib/proof/config";
 
 export async function POST() {

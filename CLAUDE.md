@@ -42,6 +42,7 @@ The call script is built from the visitor's times in `src/lib/sample-call.ts` an
 - Small commits, one change each. Show him the exact git commands.
 - No em dashes in UI copy or docs. Natural, human tone.
 - Never ask "should I take the earliest?" It sounds like the earliest on the days they gave (Bisma's test, 31 Dec 2026). Ask one yes or no question ("If Monday's full, is another day okay?"), never two in one ("... or should I check with you first?"), because people answer that with "yes" (Akber's test, same day). Keep the time of day.
+- Doch EN never works dates out itself. It gets a `calendar` variable from the app (`src/lib/dates.ts`), and no call is placed while a weekday and its date don't match.
 - Leave any metric empty until it's measured.
 
 ## Commands
@@ -49,4 +50,5 @@ The call script is built from the visitor's times in `src/lib/sample-call.ts` an
 - `npm run build` check it builds before pushing
 - `npm run lint` check the code
 - `npm run test:names` check the no-article rule for business names
+- `npm run test:dates` check the calendar and the weekday and date check
 - Claude Code hook: before Claude Code commits or pushes, `.claude/hooks/check-before-commit.mjs` runs lint and the tests and blocks the commit if either fails

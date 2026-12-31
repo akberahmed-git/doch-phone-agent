@@ -6,6 +6,7 @@
 // 4. /api/proof/connect decides what picked up. A person: it registers the call with ElevenLabs
 //    and hands it to Doch DE. A queue recording: it keeps listening. Closed or a keypad menu: it hangs up.
 
+import { dateProblem } from "@/lib/dates";
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import { callBlockedReason } from "@/lib/limits";
@@ -104,6 +105,9 @@ export async function POST(request: Request) {
     if (!userName) {
       return Response.json({ error: "Add your full name in Profile first. Doch says it when it calls." }, { status: 400 });
     }
+    // Last check before anyone is dialled: "Tuesday 6 January" when Tuesday is the 5th never goes out.
+    const wrongDate = dateProblem(body.availableTimes ?? "");
+    if (wrongDate) return Response.json({ error: `Check the times in the plan. ${wrongDate}` }, { status: 400 });
     const dynamicVariables = {
       user_name: userName,
       // The same after "von" in the First message: "von Herrn Ahmed".

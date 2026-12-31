@@ -9,6 +9,8 @@ import { PROVIDER_DOWN_NOTE, useProviderStatus } from "./ProviderStatus";
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useEffect, useRef, useState } from "react";
 import type { BriefingResult } from "@/lib/briefing";
+import { berlinToday, briefingCalendar } from "@/lib/dates";
+import { isHoliday } from "@/lib/sample-call";
 import type { ContactInfo } from "./screens";
 import { PageTitle, PrimaryButton, Shell, type MainScreen } from "./ui";
 
@@ -230,6 +232,8 @@ function BriefScreen({ contacts, selected, select, navigate, openPlan, openAdd, 
           user_name: fullName,
           business_name: selected,
           relationship: connection || "not saved",
+          // So Doch looks dates up instead of working them out.
+          calendar: briefingCalendar(berlinToday(), isHoliday),
         },
       });
     } catch (err) {

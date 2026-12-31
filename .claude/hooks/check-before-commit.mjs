@@ -18,6 +18,7 @@ if (!/\bgit\s+(commit|push)\b/.test(command)) process.exit(0);
 const checks = [
   ["npm run lint --silent", "Lint"],
   ["npm run test:names --silent", "No-article test"],
+  ["npm run test:dates --silent", "Date test"],
 ];
 
 for (const [cmd, name] of checks) {

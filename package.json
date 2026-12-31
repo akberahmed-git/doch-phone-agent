@@ -13,7 +13,8 @@
     "goodbye:make": "node scripts/make-goodbye.mjs",
     "hello:make": "node scripts/make-goodbye.mjs hello",
     "reset:number": "node scripts/reset-number.mjs",
-    "test:names": "node --experimental-strip-types --test scripts/test-german-name.mjs"
+    "test:names": "node --experimental-strip-types --test scripts/test-german-name.mjs",
+    "test:dates": "node --experimental-strip-types --test scripts/test-dates.mjs"
   },
   "dependencies": {
     "@elevenlabs/react": "1.15.2",

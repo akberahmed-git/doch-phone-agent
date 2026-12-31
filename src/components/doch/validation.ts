@@ -1,6 +1,7 @@
 // Field rules for the Doch forms: phone numbers, email, the call plan.
 // Every function returns an error message, or null when the value is fine.
 
+import { dateProblem } from "@/lib/dates";
 import type { Address, Plan } from "./types";
 
 export type Country = { iso: string; name: string; dial: string };
@@ -118,6 +119,7 @@ export function planErrors(plan: Plan) {
     phone: phoneError(plan.phone, "call"),
     germanName: requiredError(plan.germanName, "Add how Doch should say the name in German."),
     goal: !goal ? "Tell Doch what the call is about." : goal.length < 10 ? "Add a little more so Doch can explain it." : null,
+    times: dateProblem(plan.times),
     proxyOther: plan.proxyChoice === "other" && !plan.proxyOther.trim() ? "Write the reason, or pick one above." : null,
   };
 }

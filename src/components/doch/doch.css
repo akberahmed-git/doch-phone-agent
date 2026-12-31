@@ -704,4 +704,5 @@
 .fallback-row > small { display: block; margin-top: 8px; color: var(--muted); font-size: 13px; line-height: 18px; }
 .fallback-row + p { border-top: .5px solid var(--line); }
 /* The note under the times spans the row instead of the narrow label column. */
+.why-note.date-problem { color: var(--error); font-weight: 500; }
 .detail-list p > .why-note { grid-column: 1 / -1; }

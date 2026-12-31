@@ -1,6 +1,7 @@
 // Server side of the spoken demo briefing. Reads what the visitor told Doch and turns it into
 // dates and times. Server only.
 
+import { berlinToday } from "./dates";
 import { isHoliday, planInWords, type Slot, type Wishes } from "./sample-call";
 
 // The "Doch EN Demo" agent: a copy of Doch EN that only books a check-up at the made-up Praxis Klein.
@@ -9,10 +10,6 @@ import { isHoliday, planInWords, type Slot, type Wishes } from "./sample-call";
 export const DEMO_AGENT_ID = process.env.ELEVENLABS_AGENT_ID_DEMO || "agent_2001mb69n40yf8k8a1xszer0egv7";
 
 const MAX_DAYS_AHEAD = 60;
-
-export function berlinToday(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-}
 
 const TOOL = {
   name: "save_times",
