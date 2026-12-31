@@ -36,7 +36,7 @@ const TOOL = {
           },
         },
       },
-      fallback: { type: "string", enum: ["check", "earliest"], description: "What to do if those days are full. 'earliest' only if they clearly agreed that Doch may book a different day than the ones they named. A yes to 'is another day okay?' counts. 'The earliest' alone doesn't. If unsure, 'check'." },
+      fallback: { type: "string", enum: ["check", "earliest"], description: "What to do if those days are full. 'earliest' only if they clearly agreed that Doch may book a different day than the ones they named. A yes to 'is another day okay?' counts. 'The earliest' alone doesn't. A yes to a question with two choices ('another day, or check with you?') doesn't either. If unsure, 'check'." },
     },
   },
 } as const;
