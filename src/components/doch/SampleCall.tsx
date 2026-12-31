@@ -1,27 +1,28 @@
 "use client";
 
-// "Try a sample call": briefing, plan, live call and report with a made-up patient and practice.
-// Uses the real screens, but keeps everything in memory: nothing is dialled, sent or saved.
+// "Try a sample call": briefing, plan, live call and report at a made-up practice.
+// The visitor either talks to Doch or watches a scripted briefing. The call itself is always
+// simulated: nobody is dialled, and nothing is saved in the app.
 
 import { useEffect, useState } from "react";
-import { makeSample, SAMPLE_USER } from "@/lib/sample-call";
+import { cleanName, DEFAULT_NAME, defaultWishes, makeSample, PRACTICE, scriptedBriefing, visitor } from "@/lib/sample-call";
 import { LiveCall } from "./LiveCall";
 import { SampleBriefing } from "./SampleBriefing";
+import { SampleVoice } from "./SampleVoice";
 import { CallReport, PlanSheet } from "./screens";
 import type { FinishedCall } from "./types";
+import { BackButton, Shell } from "./ui";
 import { useSampleCall } from "./useSampleCall";
 
-export function SampleCall({
-  realCallLabel,
-  close,
-  makeRealCall,
-}: {
-  realCallLabel: string;
-  close: () => void;
-  makeRealCall: () => void;
-}) {
-  const [sample] = useState(() => makeSample());
-  const [stage, setStage] = useState<"briefing" | "plan" | "live" | "report">("briefing");
+export function SampleCall({ realCallLabel, close, makeRealCall }: { realCallLabel: string; close: () => void; makeRealCall: () => void }) {
+  const [scripted] = useState(() => {
+    const wishes = defaultWishes();
+    return { sample: makeSample(wishes), briefing: scriptedBriefing(wishes) };
+  });
+  const [sample, setSample] = useState(scripted.sample);
+  const [name, setName] = useState(DEFAULT_NAME);
+  const [mode, setMode] = useState<"watch" | "talk">("talk");
+  const [stage, setStage] = useState<"start" | "briefing" | "plan" | "live" | "report">("start");
   const { state, summary, start, answer, hangUp, stop } = useSampleCall(sample);
   const ended = state.phase === "ended";
 
@@ -32,9 +33,14 @@ export function SampleCall({
     return () => window.clearTimeout(timer);
   }, [ended, stage]);
 
-  function backTo(next: "briefing" | "plan") {
+  function backTo(next: "start" | "plan") {
     stop();
     setStage(next);
+  }
+  function watch() {
+    setSample(scripted.sample);
+    setMode("watch");
+    setStage("briefing");
   }
 
   const report: FinishedCall = {
@@ -51,16 +57,65 @@ export function SampleCall({
 
   return (
     <>
+      {stage === "start" && (
+        <Shell>
+          <main className="screen-scroll sample-start">
+            <BackButton onClick={close} />
+            <h1>Book a check-up with Doch</h1>
+            <p className="sample-lead">
+              Pretend you need a check-up at {PRACTICE}, a made-up practice. Tell Doch when you&apos;re free, out loud, in English.
+            </p>
+            <form
+              id="sample-start"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setName(cleanName(name));
+                setMode("talk");
+                setStage("briefing");
+              }}
+            >
+              <label className="sample-name">
+                <span>What should Doch call you?</span>
+                <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="off" onFocus={(e) => e.target.select()} />
+              </label>
+            </form>
+            <div className="sample-start-actions">
+              <button className="primary-button" type="submit" form="sample-start">
+                Talk to Doch
+              </button>
+              <button className="text-link" type="button" onClick={watch}>
+                Watch a sample instead
+              </button>
+              <p className="supporting">
+                Uses your microphone. ElevenLabs and Claude process what you say, and the transcript is deleted from ElevenLabs after a day. Please don&apos;t share real health details. Nobody gets called.
+              </p>
+            </div>
+          </main>
+        </Shell>
+      )}
       {(stage === "briefing" || stage === "plan") && (
         <div className="sample-background" inert={stage === "plan"}>
-          <SampleBriefing business={sample.plan.contactName} lines={sample.briefing} done={stage === "plan"} onDone={() => setStage("plan")} close={close} />
+          {mode === "watch" ? (
+            <SampleBriefing business={PRACTICE} lines={scripted.briefing} done={stage === "plan"} onDone={() => setStage("plan")} close={close} />
+          ) : (
+            <SampleVoice
+              name={name}
+              done={stage === "plan"}
+              onBriefed={(wishes) => {
+                setSample(makeSample(wishes, visitor(name)));
+                setStage("plan");
+              }}
+              watch={watch}
+              close={() => setStage("start")}
+            />
+          )}
         </div>
       )}
       {stage === "plan" && (
         <PlanSheet
           plan={sample.plan}
-          userName={SAMPLE_USER.spoken}
-          onClose={close}
+          userName={sample.person.german}
+          onClose={() => backTo("start")}
           onCall={() => {
             setStage("live");
             void start();
@@ -72,7 +127,7 @@ export function SampleCall({
       {stage === "live" && (
         <LiveCall
           state={state}
-          userName={SAMPLE_USER.fullName}
+          userName={sample.person.fullName}
           goBack={() => backTo("plan")}
           openReport={() => setStage("report")}
           onAnswered={(id, text) => void answer(id, text)}
@@ -82,14 +137,7 @@ export function SampleCall({
         />
       )}
       {stage === "report" && (
-        <CallReport
-          call={report}
-          userName={SAMPLE_USER.fullName}
-          done={close}
-          again={() => backTo("briefing")}
-          retrySummary={() => undefined}
-          sample={{ realCallLabel, makeRealCall }}
-        />
+        <CallReport call={report} userName={sample.person.fullName} done={close} again={() => backTo("start")} retrySummary={() => undefined} sample={{ realCallLabel, makeRealCall }} />
       )}
       {/* On top of every step, sheets included, so nobody takes this for a real call. */}
       <span className="sample-tag">Sample call</span>

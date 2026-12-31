@@ -683,3 +683,17 @@
 @media (max-width: 470px) { .sample-tag { top: calc(max(12px, env(safe-area-inset-top)) + 7px); } }
 .sample-skip { bottom: 20px; }
 .brief-scroll.sample-briefing { padding-bottom: 84px !important; }
+/* Sample call: the choice between talking and watching */
+.sample-start { display: flex; flex-direction: column; padding-bottom: 20px; }
+.sample-start .back-button { margin-left: -8px; align-self: flex-start; }
+.sample-start h1 { margin-top: 8px; font-family: var(--font-display); font-size: 30px; line-height: 34px; letter-spacing: -.8px; font-weight: 500; }
+.sample-lead { margin-top: 12px; color: var(--ink-soft); font-size: 17px; line-height: 24px; }
+.sample-name { display: block; margin-top: 22px; }
+.sample-name span { display: block; margin: 0 0 8px 4px; font-size: 15px; line-height: 20px; font-weight: 600; }
+.sample-name input { width: 100%; min-height: 52px; padding: 12px 16px; border: 1px solid var(--control); border-radius: 16px; background: var(--surface); font-size: 17px; line-height: 24px; }
+.sample-start-actions { margin-top: auto; padding-top: 22px; text-align: center; }
+.sample-start-actions .text-link { margin-top: 8px; }
+.sample-start-actions .supporting { margin-top: 10px; }
+.sample-voice-error { margin-top: 20px; display: grid; justify-items: center; gap: 10px; text-align: center; }
+.sample-hint { width: fit-content; max-width: 100%; margin: 0 auto 10px; padding: 8px 14px; border-radius: 14px; background: var(--their-soft); color: var(--their-strong); font-size: 15px; line-height: 20px; }
+.brief-scroll.sample-briefing:has(+ .brief-exit .sample-hint) { padding-bottom: 136px !important; }

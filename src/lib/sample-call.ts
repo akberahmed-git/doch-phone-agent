@@ -1,231 +1,301 @@
-// The scripted sample call: Ms Malone books a check-up at Praxis Yilmaz. Everyone in it is made up
-// and nothing here talks to Twilio, ElevenLabs or our own server. It shows what a call looks like
-// to people who don't want to verify a phone number first.
+// The sample call at Praxis Klein. The practice is made up and nobody is ever dialled.
+// Two ways in: a scripted briefing (Sarah Malone), or the visitor talks to Doch and brings their
+// own times. Either way the call is played from the script built here, so Doch can only agree to
+// what the visitor's plan or their answer allows.
 
 import type { Plan } from "@/components/doch/types";
 import type { CallSummary } from "./summary";
 
 export type ScriptLine = { speaker: "business" | "doch"; german: string; english: string };
 export type BriefingLine = { role: "doch" | "you"; text: string };
-export type SampleChoice = "take" | "morning" | "leave" | "timeout";
+// What the visitor told Doch: when they're free, and what to do if that doesn't work.
+export type Slot = { date: string; from: string; to: string }; // YYYY-MM-DD, HH:MM, HH:MM
+export type Wishes = { slots: Slot[]; fallback: "check" | "earliest" };
+// german and english: how Doch names them. Never guesses Frau or Herr.
+export type SamplePerson = { fullName: string; german: string; english: string; proxyChoice: Plan["proxyChoice"] };
 
-export const SAMPLE_USER = { fullName: "Sarah Malone", firstName: "Sarah", spoken: "Frau Malone" };
+export const PRACTICE = "Praxis Klein";
+export const DEFAULT_NAME = "Sarah";
+const SARAH: SamplePerson = { fullName: "Sarah Malone", german: "Frau Malone", english: "Ms Malone", proxyChoice: "german" };
 
-type Day = { iso: string; short: string; english: string; german: string };
-
-function dayFrom(monday: Date, offset: number): Day {
-  const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + offset);
-  const germanMonth = d.toLocaleDateString("de-DE", { month: "long" });
-  const weekday = d.toLocaleDateString("de-DE", { weekday: "long" });
-  return {
-    iso: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
-    short: d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", ""),
-    english: d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", ""),
-    german: `${weekday}, den ${d.getDate()}. ${germanMonth}`,
-  };
+// First names only: letters, spaces, hyphens and apostrophes.
+export function cleanName(value: string): string {
+  return value.replace(/[^\p{L}\p{M}' -]/gu, "").replace(/\s+/g, " ").trim().slice(0, 24) || DEFAULT_NAME;
 }
 
-// The dates move with today, so the sample never books a day in the past.
-export function makeSample(today = new Date()) {
-  // The Monday at least a week away.
-  const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7);
-  while (monday.getDay() !== 1) monday.setDate(monday.getDate() + 1);
-  const tue = dayFrom(monday, 1);
-  const wed = dayFrom(monday, 2);
-  const thu = dayFrom(monday, 3);
-  const nextTue = dayFrom(monday, 8);
+const parse = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+const toIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const addDays = (iso: string, days: number) => {
+  const d = parse(iso);
+  d.setDate(d.getDate() + days);
+  return toIso(d);
+};
+const isWeekend = (iso: string) => [0, 6].includes(parse(iso).getDay());
+const short = (iso: string) => parse(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+const english = (iso: string) => parse(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+const weekday = (iso: string) => parse(iso).toLocaleDateString("en-GB", { weekday: "long" });
+const german = (iso: string) => {
+  const d = parse(iso);
+  return `${d.toLocaleDateString("de-DE", { weekday: "long" })}, den ${d.getDate()}. ${d.toLocaleDateString("de-DE", { month: "long" })}`;
+};
+const clock = (t: string) => t.replace(/^0/, "");
+const list = (items: string[], word: string) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} ${word} ${items[items.length - 1]}`);
+
+type Part = "morning" | "afternoon" | "day";
+const partOf = (s: Slot): Part => (s.to <= "13:00" ? "morning" : s.from >= "12:00" ? "afternoon" : "day");
+const PART_DE: Record<Part, string> = { morning: "vormittags", afternoon: "nachmittags", day: "" };
+const PART_EN: Record<Part, string> = { morning: "in the morning", afternoon: "in the afternoon", day: "" };
+
+function timesLabel(slots: Slot[]): string {
+  const same = slots.every((s) => s.from === slots[0].from && s.to === slots[0].to);
+  return same
+    ? `${list(slots.map((s) => short(s.date)), "or")}, ${clock(slots[0].from)} to ${clock(slots[0].to)}`
+    : slots.map((s) => `${short(s.date)}, ${clock(s.from)} to ${clock(s.to)}`).join("; ");
+}
+
+// The scripted visitor: Tuesday or Wednesday morning, in the week that starts at least 7 days from now.
+export function defaultWishes(today = new Date()): Wishes {
+  let monday = addDays(toIso(today), 7);
+  while (parse(monday).getDay() !== 1) monday = addDays(monday, 1);
+  return { slots: [1, 2].map((n) => ({ date: addDays(monday, n), from: "09:00", to: "12:00" })), fallback: "check" };
+}
+
+// The scripted briefing. The questions are the ones the demo version of Doch asks out loud.
+export function scriptedBriefing(wishes: Wishes): BriefingLine[] {
+  return [
+    { role: "doch", text: `Hi Sarah, I'm Doch. I'll call ${PRACTICE} to book your check-up. When are you free?` },
+    { role: "you", text: `${list(wishes.slots.map((s) => english(s.date)), "or")}, between 9 and 12.` },
+    { role: "doch", text: "If they can't do that, should I take the earliest they offer, or check with you first?" },
+    { role: "you", text: "Check with me first." },
+    { role: "doch", text: `So, a check-up at ${PRACTICE}, Tuesday or Wednesday morning, and I'll check with you if they can't do that. Ready?` },
+    { role: "you", text: "Yes, go ahead." },
+  ];
+}
+
+export function visitor(name: string): SamplePerson {
+  const clean = cleanName(name);
+  return { fullName: clean, german: clean, english: clean, proxyChoice: "none" };
+}
+
+export function makeSample(wishes: Wishes, who: SamplePerson = SARAH) {
+  const slots = [...wishes.slots].sort((a, b) => (a.date + a.from).localeCompare(b.date + b.from));
+  const listed = new Set(slots.map((s) => s.date));
+  const lastDay = slots[slots.length - 1].date;
+  const allSame = slots.every((s) => partOf(s) === partOf(slots[0]));
+
+  // What the practice offers: always a day the visitor didn't name, so it's always outside the plan.
+  let offer = addDays(lastDay, 1);
+  while (isWeekend(offer) || listed.has(offer)) offer = addDays(offer, 1);
+  const offerTime = allSame && partOf(slots[0]) === "afternoon" ? "8:30" : "14:30";
+  // The next time that does fit: the first day they named, in a later week.
+  let next = addDays(slots[0].date, 7);
+  while (next <= offer) next = addDays(next, 7);
+  const nextPart = partOf(slots[0]);
+  const [h, m] = slots[0].from.split(":").map(Number);
+  const nextTime = `${h}:${String(Math.min(m + 15, 59)).padStart(2, "0")}`;
 
   const plan: Plan = {
-    contactName: "Praxis Yilmaz",
+    contactName: PRACTICE,
     // From the block of Berlin numbers reserved for films and fiction, so it can never ring anyone.
     phone: "+493023125042",
-    germanName: "Praxis Yilmaz",
+    germanName: PRACTICE,
     connection: "Patient",
     personal: false,
     goal: "Book a check-up appointment",
     callType: "appointment",
     secrets: "",
     facts: "",
-    times: `${tue.short} or ${wed.short}, 9:00 to 12:00`,
-    proxyChoice: "german",
+    times: timesLabel(slots),
+    proxyChoice: who.proxyChoice,
     proxyOther: "",
-    ifNotPossible: "check",
+    ifNotPossible: wishes.fallback,
   };
 
-  // The briefing. Doch's first line is the real one (Doch EN's first message).
-  const briefing: BriefingLine[] = [
-    { role: "doch", text: `Hi ${SAMPLE_USER.firstName}, I'm Doch. I'll call Praxis Yilmaz for you. What's it about?` },
-    { role: "you", text: "I need a check-up. I'm already a patient there." },
-    { role: "doch", text: "Okay, a check-up. When could you go?" },
-    { role: "you", text: `${tue.english} or ${wed.english}, between 9 and 12.` },
-    { role: "doch", text: "If they can't do those, should I take the earliest they offer, or check with you first?" },
-    { role: "you", text: "Check with me first." },
-    { role: "doch", text: "Will do. The call comes from your number, so they'll see it. Are you ready to make the call?" },
-    { role: "you", text: "Yes, go ahead." },
-  ];
+  // Doch names at most three days out loud.
+  const said = slots.slice(0, 3);
+  const example = slots.length > 3;
+  const askDe = allSame
+    ? `${list(said.map((s) => `am ${german(s.date)}`), "oder")}${PART_DE[partOf(slots[0])] ? `, ${PART_DE[partOf(slots[0])]}` : ""}`
+    : list(said.map((s) => `am ${german(s.date)}${PART_DE[partOf(s)] ? `, ${PART_DE[partOf(s)]}` : ""}`), "oder");
+  const askEn = allSame
+    ? `${list(said.map((s) => english(s.date)), "or")}${PART_EN[partOf(slots[0])] ? ` ${PART_EN[partOf(slots[0])]}` : ""}`
+    : list(said.map((s) => `${english(s.date)}${PART_EN[partOf(s)] ? ` ${PART_EN[partOf(s)]}` : ""}`), "or");
 
-  const opening: ScriptLine[] = [
-    { speaker: "business", german: "Praxis Yilmaz, guten Tag.", english: "Praxis Yilmaz, hello." },
+  const start: ScriptLine[] = [
+    { speaker: "business", german: `${PRACTICE}, guten Tag.`, english: `${PRACTICE}, hello.` },
     {
       speaker: "doch",
-      german: "Guten Tag! Ich bin die digitale Sprachassistentin von Frau Malone und rufe bei Praxis Yilmaz an. Darf ich kurz eine Frage stellen?",
-      english: "Hello! I'm Ms Malone's digital voice assistant, calling Praxis Yilmaz. May I ask a quick question?",
+      german: `Guten Tag! Ich bin die digitale Sprachassistentin von ${who.german} und rufe bei ${PRACTICE} an. Darf ich kurz eine Frage stellen?`,
+      english: `Hello! I'm ${who.english}'s digital voice assistant, calling ${PRACTICE}. May I ask a quick question?`,
     },
     { speaker: "business", german: "Ja, worum geht es denn?", english: "Yes, what's it about?" },
     {
       speaker: "doch",
-      german: `Frau Malone ist Patientin bei Ihnen und möchte einen Termin für einen Check-up. Geht es am ${tue.german}, oder am ${wed.german}, jeweils vormittags?`,
-      english: `Ms Malone is a patient of yours and would like a check-up appointment. Would ${tue.english} or ${wed.english} work, in the morning?`,
+      german: `${who.german} ist bei Ihnen in Behandlung und hätte gern einen Termin für einen Check-up. Geht es ${example ? "zum Beispiel " : ""}${askDe}?`,
+      english: `${who.english} is a patient of yours and would like a check-up appointment. Would ${askEn} work${example ? ", for example" : ""}?`,
     },
     {
       speaker: "business",
-      german: `Da sind wir leider schon voll. Ich hätte noch ${thu.german}, um 14:30 Uhr.`,
-      english: `I'm afraid we're already full then. I could do ${thu.english} at 14:30.`,
+      german: `Da sind wir leider schon voll. Ich hätte noch ${german(offer)}, um ${offerTime} Uhr.`,
+      english: `I'm afraid we're already full then. I could do ${english(offer)} at ${offerTime}.`,
     },
-    { speaker: "doch", german: "Einen Moment bitte, ich frage kurz nach.", english: "One moment please, I'll just check." },
   ];
-
-  const options: Record<Exclude<SampleChoice, "timeout">, string> = {
-    take: `Yes, take ${thu.short}, 14:30`,
-    morning: "Take their next free morning",
-    leave: "No, don't book anything",
-  };
-
-  const question = {
-    questionEn: `They're full on both your mornings. They can do ${thu.short} at 14:30. Should I take it?`,
-    questionDe: `Ich hätte noch ${thu.german}, um 14:30 Uhr.`,
-    why: "It's outside the times you gave.",
-    options: Object.values(options),
-  };
-
+  const hold: ScriptLine = { speaker: "doch", german: "Einen Moment bitte, ich frage kurz nach.", english: "One moment please, I'll just check." };
   const thanks: ScriptLine = {
     speaker: "doch",
     german: "Vielen Dank für Ihre Hilfe. Einen schönen Tag noch, auf Wiederhören.",
     english: "Thank you for your help. Have a nice day, goodbye.",
   };
   const bye: ScriptLine = { speaker: "business", german: "Danke, Ihnen auch. Tschüss.", english: "Thanks, you too. Bye." };
-
-  const endings: Record<SampleChoice, ScriptLine[]> = {
-    take: [
-      {
-        speaker: "doch",
-        german: `Ja, das passt. Also ${thu.german}, um 14:30 Uhr, für Frau Malone. Stimmt das so?`,
-        english: `Yes, that works. So ${thu.english} at 14:30, for Ms Malone. Is that right?`,
-      },
-      { speaker: "business", german: "Genau, ist eingetragen.", english: "Exactly, that's booked in." },
-      thanks,
-      bye,
-    ],
-    morning: [
-      {
-        speaker: "doch",
-        german: "Frau Malone bräuchte einen Vormittag. Wann wäre der nächste freie?",
-        english: "Ms Malone would need a morning. When is the next free one?",
-      },
-      {
-        speaker: "business",
-        german: `Vormittags geht es erst wieder am ${nextTue.german}, um 9:15 Uhr.`,
-        english: `The next morning we have is ${nextTue.english} at 9:15.`,
-      },
-      {
-        speaker: "doch",
-        german: `Den nehmen wir gerne. Also ${nextTue.german}, um 9:15 Uhr, für Frau Malone. Stimmt das so?`,
-        english: `We'll gladly take that. So ${nextTue.english} at 9:15, for Ms Malone. Is that right?`,
-      },
-      { speaker: "business", german: "Ja, ist notiert.", english: "Yes, I've noted it down." },
-      thanks,
-      bye,
-    ],
-    leave: [
-      {
-        speaker: "doch",
-        german: "Das passt Frau Malone leider nicht, dann lassen wir es für heute.",
-        english: "Unfortunately that doesn't work for Ms Malone, so we'll leave it for today.",
-      },
-      { speaker: "business", german: "Kein Problem.", english: "No problem." },
-      thanks,
-      bye,
-    ],
-    timeout: [
-      {
-        speaker: "doch",
-        german: "Das klärt Frau Malone noch und meldet sich bei Ihnen.",
-        english: "Ms Malone will look into that and get back to you.",
-      },
-      { speaker: "business", german: "Alles klar.", english: "All right." },
-      thanks,
-      bye,
-    ],
+  const confirm = (iso: string, time: string, lead: { de: string; en: string }): ScriptLine => ({
+    speaker: "doch",
+    german: `${lead.de} Also ${german(iso)}, um ${time} Uhr, für ${who.german}. Stimmt das so?`,
+    english: `${lead.en} So ${english(iso)} at ${time}, for ${who.english}. Is that right?`,
+  });
+  const later: ScriptLine = {
+    speaker: "doch",
+    german: `Das klärt ${who.german} noch und meldet sich bei Ihnen.`,
+    english: `${who.english} will look into that and get back to you.`,
   };
 
   const shared = ["Your name", "That you're a patient there"];
-  const base = { stage: "reached" as const, learned: [], userAnswers: [], shared };
-  const full = `They're full on ${tue.short} and ${wed.short} in the morning.`;
-
-  const summaries: Record<SampleChoice, CallSummary> = {
-    take: {
-      ...base,
-      outcome: "done",
-      headline: "Check-up booked",
-      detail: `${thu.short}, 14:30`,
-      agreed: [`Check-up at Praxis Yilmaz on ${thu.short} at 14:30.`],
-      learned: [full],
-      nextSteps: [],
-      decisions: [],
-      appointment: { date: thu.iso, time: "14:30", what: "Check-up" },
-    },
-    morning: {
-      ...base,
-      outcome: "done",
-      headline: "Check-up booked",
-      detail: `${nextTue.short}, 9:15`,
-      agreed: [`Check-up at Praxis Yilmaz on ${nextTue.short} at 9:15.`],
-      learned: [full],
-      nextSteps: [],
-      decisions: [{ what: `Agreed to ${nextTue.short}, 9:15`, why: "You told Doch to take their next free morning." }],
-      appointment: { date: nextTue.iso, time: "09:15", what: "Check-up" },
-    },
-    leave: {
-      ...base,
-      outcome: "not-done",
-      headline: "Nothing booked",
-      detail: "You turned down the time they offered.",
-      agreed: [],
-      learned: [full, `They offered ${thu.short} at 14:30.`],
-      nextSteps: [],
-      decisions: [],
-      appointment: null,
-    },
-    timeout: {
-      ...base,
-      outcome: "follow-up",
-      headline: "Nothing booked yet",
-      detail: "They offered a time and you didn't answer.",
-      agreed: [],
-      learned: [full, `They offered ${thu.short} at 14:30.`],
-      nextSteps: ["Get back to Praxis Yilmaz. Doch told them you would."],
-      decisions: [{ what: `Didn't agree to ${thu.short}, 14:30`, why: "It's outside the times you gave, and you didn't answer." }],
-      appointment: null,
-    },
-  };
+  const full = "They're full at the times you gave.";
+  const base = { stage: "reached" as const, learned: [full], userAnswers: [], shared, nextSteps: [] as string[], decisions: [] as CallSummary["decisions"] };
+  const booked = (iso: string, time: string): Pick<CallSummary, "outcome" | "headline" | "detail" | "agreed" | "appointment"> => ({
+    outcome: "done",
+    headline: "Check-up booked",
+    detail: `${short(iso)}, ${time}`,
+    agreed: [`Check-up at ${PRACTICE} on ${short(iso)} at ${time}.`],
+    appointment: { date: iso, time: time.padStart(5, "0"), what: "Check-up" },
+  });
 
   // The visitor hung up. What was shared depends on how far Doch got.
   const stopped = (dochLines: number): CallSummary => ({
     ...base,
+    learned: [],
     shared: dochLines >= 2 ? shared : ["Your name"],
     outcome: "not-done",
     headline: "You ended the call",
     detail: "Nothing was booked.",
     agreed: [],
-    nextSteps: [],
-    decisions: [],
     appointment: null,
   });
 
-  const choiceFor = (answer: string | null): SampleChoice =>
-    answer === options.take ? "take" : answer === options.morning ? "morning" : answer === options.leave ? "leave" : "timeout";
+  type Ending = { option: string; lines: ScriptLine[]; summary: CallSummary };
+  const build = (opening: ScriptLine[], question: { questionEn: string; questionDe: string; why: string }, endings: Ending[], timeout: Omit<Ending, "option">) => ({
+    person: who,
+    plan,
+    opening,
+    question: { ...question, options: endings.map((e) => e.option) },
+    endingFor: (answer: string | null) => endings.find((e) => e.option === answer) ?? timeout,
+    stopped,
+  });
 
-  return { plan, briefing, opening, question, endings, summaries, stopped, choiceFor };
+  // "Take the earliest": Doch accepts the time by itself, and only asks about something the plan doesn't cover.
+  if (wishes.fallback === "earliest") {
+    const chose = { what: `Agreed to ${short(offer)}, ${offerTime}`, why: "You told Doch to take the earliest they offer." };
+    const doctor = (name: string, de: string): Ending => ({
+      option: name,
+      lines: [
+        confirm(offer, offerTime, { de, en: name === "Either is fine" ? "Either is fine." : `With ${name}, please.` }),
+        { speaker: "business", german: "Genau, ist eingetragen.", english: "Exactly, that's booked in." },
+        thanks,
+        bye,
+      ],
+      summary: {
+        ...base,
+        ...booked(offer, offerTime),
+        agreed: [`Check-up at ${PRACTICE} on ${short(offer)} at ${offerTime}${name === "Either is fine" ? "" : `, with ${name}`}.`],
+        decisions: [chose],
+      },
+    });
+    return build(
+      [
+        ...start,
+        { speaker: "doch", german: "Das passt, den nehmen wir gerne.", english: "That works, we'll gladly take it." },
+        { speaker: "business", german: "Gut. Lieber bei Dr. Klein oder bei Dr. Wolf?", english: "Good. With Dr Klein or Dr Wolf?" },
+        hold,
+      ],
+      {
+        questionEn: `Doch took ${short(offer)} at ${offerTime}. Do you want to see Dr Klein or Dr Wolf?`,
+        questionDe: "Lieber bei Dr. Klein oder bei Dr. Wolf?",
+        why: "It isn't in your plan.",
+      },
+      [doctor("Dr Klein", "Bei Dr. Klein, bitte."), doctor("Dr Wolf", "Bei Dr. Wolf, bitte."), doctor("Either is fine", "Das ist beides in Ordnung.")],
+      {
+        lines: [later, { speaker: "business", german: "Alles klar, der Termin steht trotzdem.", english: "All right, the appointment still stands." }, thanks, bye],
+        summary: { ...base, ...booked(offer, offerTime), decisions: [chose], nextSteps: [`Tell ${PRACTICE} which doctor you'd like. Doch said you would.`] },
+      },
+    );
+  }
+
+  const nextLabel = `${weekday(slots[0].date)}${nextPart === "day" ? "" : ` ${nextPart}`}`;
+  return build(
+    [...start, hold],
+    {
+      questionEn: `They're full at the times you gave. They can do ${short(offer)} at ${offerTime}. Should I take it?`,
+      questionDe: `Ich hätte noch ${german(offer)}, um ${offerTime} Uhr.`,
+      why: "It's outside the times you gave.",
+    },
+    [
+      {
+        option: `Yes, take ${short(offer)}, ${offerTime}`,
+        lines: [confirm(offer, offerTime, { de: "Ja, das passt.", en: "Yes, that works." }), { speaker: "business", german: "Genau, ist eingetragen.", english: "Exactly, that's booked in." }, thanks, bye],
+        summary: { ...base, ...booked(offer, offerTime) },
+      },
+      {
+        option: `Take the next free ${nextLabel}`,
+        lines: [
+          {
+            speaker: "doch",
+            german: `Das passt leider nicht. Wann wäre der nächste freie ${parse(slots[0].date).toLocaleDateString("de-DE", { weekday: "long" })}${{ morning: "vormittag", afternoon: "nachmittag", day: "" }[nextPart]}?`,
+            english: `Unfortunately that doesn't work. When is the next free ${nextLabel}?`,
+          },
+          { speaker: "business", german: `Das wäre ${german(next)}, um ${nextTime} Uhr.`, english: `That would be ${english(next)} at ${nextTime}.` },
+          confirm(next, nextTime, { de: "Den nehmen wir gerne.", en: "We'll gladly take that." }),
+          { speaker: "business", german: "Ja, ist notiert.", english: "Yes, I've noted it down." },
+          thanks,
+          bye,
+        ],
+        summary: { ...base, ...booked(next, nextTime), decisions: [{ what: `Agreed to ${short(next)}, ${nextTime}`, why: `You told Doch to take the next free ${nextLabel}.` }] },
+      },
+      {
+        option: "No, don't book anything",
+        lines: [
+          { speaker: "doch", german: "Das passt leider nicht, dann lassen wir es für heute.", english: "Unfortunately that doesn't work, so we'll leave it for today." },
+          { speaker: "business", german: "Kein Problem.", english: "No problem." },
+          thanks,
+          bye,
+        ],
+        summary: {
+          ...base,
+          outcome: "not-done",
+          headline: "Nothing booked",
+          detail: "You turned down the time they offered.",
+          agreed: [],
+          learned: [full, `They offered ${short(offer)} at ${offerTime}.`],
+          appointment: null,
+        },
+      },
+    ],
+    {
+      lines: [later, { speaker: "business", german: "Alles klar.", english: "All right." }, thanks, bye],
+      summary: {
+        ...base,
+        outcome: "follow-up",
+        headline: "Nothing booked yet",
+        detail: "They offered a time and you didn't answer.",
+        agreed: [],
+        learned: [full, `They offered ${short(offer)} at ${offerTime}.`],
+        nextSteps: [`Get back to ${PRACTICE}. Doch told them you would.`],
+        decisions: [{ what: `Didn't agree to ${short(offer)}, ${offerTime}`, why: "It's outside the times you gave, and you didn't answer." }],
+        appointment: null,
+      },
+    },
+  );
 }
 
 export type Sample = ReturnType<typeof makeSample>;

@@ -96,7 +96,7 @@ export function useSampleCall(sample: Sample) {
       if (answered.current) return;
       answered.current = true;
       const mine = ++run.current;
-      const choice = sample.choiceFor(text);
+      const ending = sample.endingFor(text);
       setState((s) => ({
         ...s,
         activeQuestionId: null,
@@ -104,7 +104,7 @@ export function useSampleCall(sample: Sample) {
       }));
       await wait(900);
       if (run.current !== mine) return;
-      if (await play(mine, sample.endings[choice], "ending")) end("completed", sample.summaries[choice]);
+      if (await play(mine, ending.lines, "ending")) end("completed", ending.summary);
     },
     [end, play, sample],
   );

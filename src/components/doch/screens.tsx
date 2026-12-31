@@ -583,7 +583,7 @@ export function PlanSheet({
           )}
           <PrimaryButton onClick={makeTheCall}>{sample ? "Start the sample call" : "Make the call"}</PrimaryButton>
           {sample ? (
-            <p className="supporting sample-note">It&apos;s scripted. Nobody gets called.</p>
+            <p className="supporting sample-note">It&apos;s a simulation. Nobody gets called.</p>
           ) : (
             <button className="text-link" type="button" onClick={() => onEdit?.(false)}>
               Change something
@@ -1132,14 +1132,14 @@ export function CallReport({
             )}
           </>
         )}
-        {sample && <p className="test-note">This was a scripted sample. The patient, the practice and the appointment are made up, and nobody was called.</p>}
+        {sample && <p className="test-note">This was a simulated call. The practice and the appointment are made up, and nobody was called.</p>}
         {spamNote && !declined && <div className="report-note-space" aria-hidden="true" />}
       </main>
       {sample ? (
         <div className="report-action sample-actions">
           <PrimaryButton onClick={sample.makeRealCall}>{sample.realCallLabel}</PrimaryButton>
           <button className="text-link" type="button" onClick={again}>
-            Play the sample again
+            Try it again
           </button>
         </div>
       ) : !declined && (
