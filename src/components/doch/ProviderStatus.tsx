@@ -9,9 +9,10 @@ type Status = { degraded: boolean; incident: string | null };
 
 export const PROVIDER_DOWN_NOTE = "ElevenLabs, the voice service Doch runs on, is having problems right now, so this isn't you.";
 
-export function useProviderStatus(): Status {
+export function useProviderStatus(enabled = true): Status {
   const [status, setStatus] = useState<Status>({ degraded: false, incident: null });
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     const check = async () => {
       try {
@@ -28,6 +29,6 @@ export function useProviderStatus(): Status {
       alive = false;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [enabled]);
   return status;
 }

@@ -18,9 +18,9 @@ import { BackButton, Icon, Logo, PageTitle, PrimaryButton, SheetFrame, Shell, St
 
 /* ---------- Setup ---------- */
 
-export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile: Profile) => void }) {
+export function Setup({ profile, onDone, onSample, startAt = 0 }: { profile: Profile; onDone: (profile: Profile) => void; onSample: () => void; startAt?: 0 | 1 }) {
   // 0 is the welcome screen (fix 8), then 3 numbered steps.
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState<number>(startAt);
   const [mobile, setMobile] = useState(profile.mobile || "+49");
   const verify = useVerification(mobile);
   // First name and surname are separate fields (23 Oct), so Doch never has to guess where the surname starts.
@@ -107,7 +107,10 @@ export function Setup({ profile, onDone }: { profile: Profile; onDone: (profile:
               <li>You get a report of what was agreed. They may call you back on your number.</li>
             </ul>
             {/* Data line (how long transcripts are kept) goes here once the retention rule is decided. */}
-            <PrimaryButton onClick={() => setStep(1)}>Get started</PrimaryButton>
+            <PrimaryButton onClick={onSample}>Try a sample call</PrimaryButton>
+            <button className="text-link" type="button" onClick={() => setStep(1)}>
+              Use your own number
+            </button>
           </div>
         )}
         {step === 1 && (
@@ -348,6 +351,7 @@ export function Calls({
   openCall,
   openSample,
   retry,
+  onSample,
 }: {
   navigate: (screen: MainScreen) => void;
   live: { name: string; seconds: number; needsYou: boolean } | null;
@@ -357,6 +361,7 @@ export function Calls({
   openCall: (id: string) => void;
   openSample: (kind: SampleReportKind) => void;
   retry?: (call: FinishedCall | null) => void;
+  onSample?: () => void;
 }) {
   const populated = showSamples || calls.length > 0;
   // Appointments Doch booked that haven't happened yet, soonest first.
@@ -406,6 +411,11 @@ export function Calls({
             <h2>No calls yet</h2>
             <p>Tell Doch who to call and what it&apos;s about. It makes the call in German and tells you what was agreed.</p>
             <PrimaryButton onClick={() => navigate("brief")}>Make your first call</PrimaryButton>
+            {onSample && (
+              <button className="text-link" type="button" onClick={onSample}>
+                Try a sample call
+              </button>
+            )}
           </div>
         ) : (
           populated && (
@@ -467,13 +477,15 @@ export function PlanSheet({
   onCall,
   onEdit,
   callBusy,
+  sample = false,
 }: {
   plan: Plan;
   userName: string;
   onClose: () => void;
   onCall: () => void;
-  onEdit: (showErrors: boolean) => void;
+  onEdit?: (showErrors: boolean) => void;
   callBusy: boolean;
+  sample?: boolean; // the scripted sample call: the plan is fixed and nobody is dialled
 }) {
   const [busyNote, setBusyNote] = useState(false);
   const errors = planErrors(plan);
@@ -485,7 +497,7 @@ export function PlanSheet({
     }
     // Something missing or wrong: open the form with the problems marked.
     if (hasErrors(errors)) {
-      onEdit(true);
+      onEdit?.(true);
       return;
     }
     onCall();
@@ -569,10 +581,14 @@ export function PlanSheet({
               A call is already running. Wait for it to end first.
             </p>
           )}
-          <PrimaryButton onClick={makeTheCall}>Make the call</PrimaryButton>
-          <button className="text-link" type="button" onClick={() => onEdit(false)}>
-            Change something
-          </button>
+          <PrimaryButton onClick={makeTheCall}>{sample ? "Start the sample call" : "Make the call"}</PrimaryButton>
+          {sample ? (
+            <p className="supporting sample-note">It&apos;s scripted. Nobody gets called.</p>
+          ) : (
+            <button className="text-link" type="button" onClick={() => onEdit?.(false)}>
+              Change something
+            </button>
+          )}
         </div>
       </section>
     </div>
@@ -915,12 +931,14 @@ export function CallReport({
   done,
   again,
   retrySummary,
+  sample,
 }: {
   call: FinishedCall;
   userName: string;
   done: () => void;
   again: () => void;
   retrySummary: () => void;
+  sample?: { realCallLabel: string; makeRealCall: () => void }; // the scripted sample call
 }) {
   const [showTranscript, setShowTranscript] = useState(false);
   const talked = call.endReason === "completed";
@@ -974,7 +992,7 @@ export function CallReport({
           <p>{meta}</p>
           {!["Done", "Finished"].includes(callOutcome(call).pill) && <StatusPill>{callOutcome(call).pill}</StatusPill>}
         </div>
-        {mayCallBack(call) && <CallbackCard goal={call.plan.goal} userName={userName} />}
+        {!sample && mayCallBack(call) && <CallbackCard goal={call.plan.goal} userName={userName} />}
         {summary?.appointment && !stuck && (
           <div className="list-section appointment-card">
             <span>
@@ -982,7 +1000,7 @@ export function CallReport({
               <strong>{appointmentLabel(summary.appointment)}</strong>
               <em>{summary.appointment.what}</em>
             </span>
-            {calendarLink(summary.appointment, call.plan.contactName) && (
+            {!sample && calendarLink(summary.appointment, call.plan.contactName) && (
               <a className="text-link" href={calendarLink(summary.appointment, call.plan.contactName)!} download="doch-appointment.ics">
                 Add to calendar
               </a>
@@ -1107,16 +1125,24 @@ export function CallReport({
                 )}
               </div>
             )}
-            {record.length > 0 ? (
+            {sample ? null : record.length > 0 ? (
               summary && <p className="footer-copy">Summary written by AI from the call. The transcript is what Doch heard, and some lines may be misheard.</p>
             ) : (
               <p className="footer-copy">This transcript is from the live captions, which can mishear short answers like &ldquo;Ja&rdquo; or &ldquo;Genau&rdquo;.{summary ? " The summary was written from it." : ""}</p>
             )}
           </>
         )}
+        {sample && <p className="test-note">This was a scripted sample. The patient, the practice and the appointment are made up, and nobody was called.</p>}
         {spamNote && !declined && <div className="report-note-space" aria-hidden="true" />}
       </main>
-      {!declined && (
+      {sample ? (
+        <div className="report-action sample-actions">
+          <PrimaryButton onClick={sample.makeRealCall}>{sample.realCallLabel}</PrimaryButton>
+          <button className="text-link" type="button" onClick={again}>
+            Play the sample again
+          </button>
+        </div>
+      ) : !declined && (
         <div className="report-action">
           <button className="secondary-button" type="button" onClick={again}>
             {talked ? "Call again" : "Try again"}

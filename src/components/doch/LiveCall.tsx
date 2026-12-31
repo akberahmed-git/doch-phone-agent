@@ -108,6 +108,7 @@ export function LiveCall({
   onAnswered,
   hangUp,
   backToPlan,
+  sample = false,
 }: {
   state: LiveCallState;
   userName: string;
@@ -116,6 +117,7 @@ export function LiveCall({
   onAnswered: (id: string, answer: string | null) => void;
   hangUp: () => Promise<string | null>;
   backToPlan: () => void;
+  sample?: boolean; // the scripted sample call: no requests to our server
 }) {
   const ended = state.phase === "ended";
   const now = useNow(!ended);
@@ -127,7 +129,7 @@ export function LiveCall({
     (i): i is QuestionItem => i.kind === "question" && i.id === state.activeQuestionId && i.state === "pending",
   );
   const failedToStart = ended && state.endReason === "error";
-  const provider = useProviderStatus();
+  const provider = useProviderStatus(!sample);
   const waitingForPickup = state.phase === "starting" || state.phase === "dialling" || state.phase === "ringing";
   const statusLabel = state.phase === "live" && state.queued ? "In their queue" : STATUS_LABEL[state.phase];
 
@@ -239,7 +241,7 @@ export function LiveCall({
       ) : (
         <EndCallButton hangUp={hangUp} />
       )}
-      {question && <QuestionSheet key={question.id} question={question} userName={userName} onClose={(answer) => onAnswered(question.id, answer)} />}
+      {question && <QuestionSheet key={question.id} question={question} userName={userName} onClose={(answer) => onAnswered(question.id, answer)} sample={sample} />}
     </Shell>
   );
 }
@@ -248,10 +250,12 @@ function QuestionSheet({
   question,
   userName,
   onClose,
+  sample,
 }: {
   question: QuestionItem;
   userName: string;
   onClose: (answer: string | null) => void;
+  sample: boolean;
 }) {
   const [secondsLeft, setSecondsLeft] = useState(() => Math.max(0, Math.round((new Date(question.expiresAt).getTime() - Date.now()) / 1000)));
   const [listening, setListening] = useState(false);
@@ -286,6 +290,10 @@ function QuestionSheet({
     if (sending) return;
     if (!text) {
       setError("Type an answer first, or tap one of the options.");
+      return;
+    }
+    if (sample) {
+      onClose(text);
       return;
     }
     setSending(true);
@@ -378,7 +386,8 @@ function QuestionSheet({
             ))}
           </div>
         )}
-        {!typing ? (
+        {/* The sample is scripted, so it only understands the three answers above. */}
+        {sample ? null : !typing ? (
           <div className="voice-answer">
             {spoken && <blockquote>“{spoken}”</blockquote>}
             {listening && (
@@ -431,7 +440,7 @@ function QuestionSheet({
           </form>
         )}
         {error && <p className="answer-error">{error}</p>}
-        <p className="answer-note">Doch will pass your answer on in German.</p>
+        <p className="answer-note">{sample ? "Pick one. On a real call you can also say or type your own answer." : "Doch will pass your answer on in German."}</p>
       </section>
     </div>
   );

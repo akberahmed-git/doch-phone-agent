@@ -24,6 +24,7 @@ import {
   sampleContacts,
   type ContactInfo,
 } from "./screens";
+import { SampleCall } from "./SampleCall";
 import type { FinishedCall, Plan, Profile, SampleReportKind } from "./types";
 import type { MainScreen } from "./ui";
 import { useLiveCall } from "./useLiveCall";
@@ -117,6 +118,10 @@ export default function DochApp() {
   const [calls, setCalls] = useState<FinishedCall[]>([]);
   const [reportCallId, setReportCallId] = useState<string | null>(null);
   const [sampleKind, setSampleKind] = useState<SampleReportKind | null>(null);
+  // The scripted sample call, for people who don't want to verify a number first.
+  const [sampleOpen, setSampleOpen] = useState(false);
+  // 1 when they come from the sample and tap "Use your own number": no need to see the welcome again.
+  const [setupStart, setSetupStart] = useState<0 | 1>(0);
   const [planOpen, setPlanOpen] = useState(false);
   const [editOpen, setEditOpen] = useState<false | "plain" | "errors">(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -383,6 +388,37 @@ export default function DochApp() {
   const reportCall = calls.find((c) => c.id === reportCallId) ?? null;
   const activeQuestion = call.activeQuestionId !== null;
 
+  if (sampleOpen) {
+    const inSetup = screen === "setup";
+    return (
+      <div className="doch-root">
+        <div className="prototype-canvas">
+          <div className="phone-frame">
+            <SampleCall
+              background={
+                inSetup ? (
+                  <Setup profile={profile} onDone={() => undefined} onSample={() => undefined} />
+                ) : (
+                  <Calls navigate={() => undefined} live={null} showSamples={showSamples} calls={calls} openLive={() => undefined} openCall={() => undefined} openSample={() => undefined} />
+                )
+              }
+              realCallLabel={inSetup ? "Use your own number" : "Make a real call"}
+              close={() => {
+                setSetupStart(0);
+                setSampleOpen(false);
+              }}
+              makeRealCall={() => {
+                setSetupStart(1);
+                setSampleOpen(false);
+                if (!inSetup) navigate("brief");
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="doch-root">
       <div className="prototype-canvas">
@@ -390,6 +426,8 @@ export default function DochApp() {
           {screen === "setup" && (
             <Setup
               profile={profile}
+              startAt={setupStart}
+              onSample={() => setSampleOpen(true)}
               onDone={(p) => {
                 setProfile(p);
                 save("doch.profile", p);
@@ -422,6 +460,7 @@ export default function DochApp() {
                 setScreen("report");
               }}
               retry={(c) => callAgain(c?.plan)}
+              onSample={() => setSampleOpen(true)}
             />
           )}
           {screen === "brief" && (
@@ -491,6 +530,7 @@ export default function DochApp() {
               }}
               restartSetup={() => {
                 save("doch.setup", { done: false });
+                setSetupStart(0);
                 setScreen("setup");
               }}
             />

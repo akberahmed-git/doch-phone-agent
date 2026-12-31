@@ -671,3 +671,13 @@
 .delete-confirm { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: var(--error-bg); color: var(--error-text); font-size: 15px; line-height: 20px; }
 .delete-confirm > div { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; }
 .delete-confirm .danger-link { background: #fff; }
+
+/* Sample call: the scripted demo. The tag stays on top of every step, sheets included. */
+.sample-background { height: 100%; }
+.sample-tag { position: absolute; z-index: 30; top: 28px; right: 16px; padding: 5px 11px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 12px; line-height: 16px; font-weight: 600; pointer-events: none; }
+.welcome-step > .text-link { margin-top: 8px; }
+.calls-empty .text-link { margin-top: 10px; }
+.sheet-actions .sample-note { margin-top: 10px; }
+.sample-actions { text-align: center; }
+.sample-actions .text-link { margin-top: 4px; }
+@media (max-width: 470px) { .sample-tag { top: calc(max(12px, env(safe-area-inset-top)) + 7px); } }
